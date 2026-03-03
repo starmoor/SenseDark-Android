@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SenseDark</string>
+    <string name="current_lux">Current Ambient Light</string>
+    <string name="light_threshold_title">Light Threshold (lux)</string>
+    <string name="light_threshold_desc">Switches to Light appearance when ambient light reaches or exceeds this level. Should be higher than the Dark threshold to prevent flickering.</string>
+    <string name="dark_threshold_title">Dark Threshold (lux)</string>
+    <string name="dark_threshold_desc">Switches to Dark appearance when ambient light falls to or below this level. Lower values require darker environments (dark room ~0–10, indoor lighting ~15–50).</string>
+    <string name="switch_delay_title">Switch Delay (sec)</string>
+    <string name="switch_delay_desc">Ambient light must stay past the threshold for this duration before switching, preventing accidental triggers from brief shadows (0 = instant).</string>
+    <string name="sampling_interval_title">Sampling Interval (sec)</string>
+    <string name="sampling_interval_desc">How often the ambient light sensor is polled. Shorter intervals respond faster; longer intervals save battery.</string>
+    <string name="pause_manual_title">Pause After Manual Switch</string>
+    <string name="pause_manual_desc">Pauses automatic ambient switching when you manually change appearance in Quick Settings or Settings, resuming after the next unlock.</string>
+    <string name="start_on_boot_title">Start on Boot</string>
+    <string name="start_on_boot_desc">Automatically resume ambient light monitoring after the device restarts.</string>
+
+    <string name="status_active">Controlled by SenseDark</string>
+    <string name="status_paused_manual">Paused (Manual Switch)</string>
+    <string name="status_yielded_schedule">Yielded to System Schedule</string>
+    <string name="status_disabled">Disabled</string>
+    <string name="status_no_sensor">No Light Sensor Available</string>
+
+    <string name="action_retake_control">Take Over Again</string>
+    <string name="action_resume_now">Resume Now</string>
+    <string name="action_grant_root">Grant Root Access</string>
+    <string name="action_optimize_bg">Optimize Background Policy</string>
+    <string name="action_display_settings">System Display Settings</string>
+
+    <string name="dialog_schedule_conflict_title">System Dark Mode Schedule Active</string>
+    <string name="dialog_schedule_conflict_body">Your system currently uses a scheduled dark mode. Enabling SenseDark will turn off the system schedule and take over automatic switching.</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_confirm_takeover">Take Over &amp; Enable</string>
+
+    <string name="yielded_banner">System dark mode schedule was enabled, so SenseDark yielded control and stopped the sensor.</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="pending_to_dark">Switching to Dark…</string>
+    <string name="pending_to_light">Switching to Light…</string>
+    <string name="instant_label">Instant</string>
+    <string name="seconds_format">%d s</string>
+    <string name="lux_format">%d lux</string>
+    <string name="lux_placeholder">-- lux</string>
+
+    <string name="root_required_desc">Root access (Magisk / KernelSU / APatch) is required to switch system dark mode.</string>
+    <string name="bg_optimize_desc">Add to Doze whitelist and allow background execution to prevent the system from killing the service.</string>
+    <string name="root_ready_compact">✓ Root granted · Background optimized</string>
+
+    <string name="diagnostics_title">Diagnostics &amp; Testing</string>
+    <string name="test_switch_light">Test Light</string>
+    <string name="test_switch_dark">Test Dark</string>
+    <string name="recent_logs_empty">No recent events yet.</string>
+
+    <string name="notif_channel_name">SenseDark Background Service</string>
+    <string name="notif_running_light">Running · Light</string>
+    <string name="notif_running_dark">Running · Dark</string>
+    <string name="notif_paused_manual">Paused (manual switch), resumes on unlock</string>
+    <string name="notif_yielded_schedule">Yielded to system dark schedule</string>
+
+    <string name="tile_off">Off</string>
+    <string name="tile_yielded">Yielded</string>
+    <string name="tile_paused">Paused</string>
+    <string name="tile_running">Running</string>
+
+    <string name="action_about">About</string>
+    <string name="about_title">About SenseDark</string>
+    <string name="about_version_label">Version %1$s (%2$d)</string>
+    <string name="about_summary">Automatically switches system Dark Theme based on ambient light sensor (lux) with hysteresis and debounce.</string>
+    <string name="about_package_label">Package</string>
+    <string name="about_github_label">GitHub Repository</string>
+    <string name="exit_card_title">Background &amp; Exit</string>
+    <string name="exit_card_hint">• Close UI only: Go Home or swipe away from Recents — auto switching stays active.\n• Stop completely: Tap \"Stop Service &amp; Exit\" below to stop monitoring and free all memory.</string>
+    <string name="btn_stop_and_exit">Stop Service &amp; Exit</string>
+    <string name="notif_action_stop_exit">Stop &amp; Exit</string>
+    <string name="notif_silent_running">Background light monitoring active</string>
+
+    <string name="status_paused_power_save">Paused (Battery Saver)</string>
+    <string name="power_save_active_chip">Battery Saver On</string>
+
+    <string name="backend_card_title">Control Mode &amp; Background</string>
+    <string name="backend_mode_label">Privilege Mode</string>
+    <string name="backend_auto">Auto</string>
+    <string name="backend_shizuku">Shizuku</string>
+    <string name="backend_root">Root</string>
+    <string name="backend_active_shizuku">Active: Shizuku</string>
+    <string name="backend_active_root">Active: Root</string>
+    <string name="backend_active_none">Active: Unauthorized</string>
+    <string name="shizuku_status_granted">Shizuku Granted</string>
+    <string name="shizuku_status_permission_required">Shizuku Needs Auth</string>
+    <string name="shizuku_status_not_running">Shizuku Not Running</string>
+    <string name="shizuku_status_denied">Shizuku Denied</string>
+    <string name="shizuku_status_unknown">Shizuku Unknown</string>
+    <string name="btn_request_shizuku">Authorize Shizuku</string>
+
+    <string name="power_save_title">System Battery Saver</string>
+    <string name="power_save_keep_normal">Keep normal</string>
+    <string name="power_save_slow_sampling">Slow down</string>
+    <string name="power_save_pause">Pause</string>
+    <string name="power_save_interval_title">Battery Saver Sampling</string>
+    <string name="power_save_interval_desc">Sampling interval while system Battery Saver is active.</string>
+
+    <string name="notif_silent_tip">On Android 13+, notification permission is not requested by default so it runs invisibly. On Android 12 and below, you can hide the minimal notification in system settings without stopping the service.</string>
+    <string name="btn_notification_settings">Notification Settings</string>
+</resources>

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SenseDark</string>
+    <string name="current_lux">Текущая освещенность</string>
+    <string name="light_threshold_title">Порог светлого (лк)</string>
+    <string name="light_threshold_desc">Переключает на светлое оформление, когда освещенность достигает или превышает это значение. Должно быть выше порога темного, чтобы избежать мерцания.</string>
+    <string name="dark_threshold_title">Порог темного (лк)</string>
+    <string name="dark_threshold_desc">Переключает на темное оформление, когда освещенность падает до этого значения или ниже. Чем меньше значение, тем темнее должно быть (темная комната ~0–10, в помещении ~15–50).</string>
+    <string name="switch_delay_title">Задержка переключения (сек)</string>
+    <string name="switch_delay_desc">Освещенность должна оставаться за порогом в течение этого времени перед переключением, чтобы избежать ложных срабатываний (0 = мгновенно).</string>
+    <string name="sampling_interval_title">Интервал опроса датчика (сек)</string>
+    <string name="sampling_interval_desc">Частота опроса датчика освещенности. Меньший интервал ускоряет отклик, больший экономит заряд.</string>
+    <string name="pause_manual_title">Пауза после ручной смены</string>
+    <string name="pause_manual_desc">Приостанавливает автоматическую смену при ручном переключении в быстрых настройках или Настройках и возобновляет после разблокировки.</string>
+    <string name="start_on_boot_title">Запуск при загрузке</string>
+    <string name="start_on_boot_desc">Автоматически запускать мониторинг освещенности после перезагрузки устройства.</string>
+
+    <string name="status_active">Под управлением SenseDark</string>
+    <string name="status_paused_manual">Пауза (ручная смена)</string>
+    <string name="status_yielded_schedule">Уступлено системному расписанию</string>
+    <string name="status_disabled">Отключено</string>
+    <string name="status_no_sensor">Датчик света недоступен</string>
+
+    <string name="action_retake_control">Вернуть управление</string>
+    <string name="action_resume_now">Возобновить сейчас</string>
+    <string name="action_grant_root">Предоставить Root</string>
+    <string name="action_optimize_bg">Оптимизировать фон</string>
+    <string name="action_display_settings">Настройки экрана</string>
+
+    <string name="dialog_schedule_conflict_title">Активно системное расписание</string>
+    <string name="dialog_schedule_conflict_body">В системе включена смена темы по расписанию. Включение SenseDark отключит системное расписание и передаст управление датчику освещенности.</string>
+    <string name="dialog_cancel">Отмена</string>
+    <string name="dialog_confirm_takeover">Перехватить и включить</string>
+
+    <string name="yielded_banner">Включено системное расписание — SenseDark уступил управление и остановил датчик.</string>
+    <string name="appearance_light">Светлая</string>
+    <string name="appearance_dark">Темная</string>
+    <string name="pending_to_dark">Переключение на темную…</string>
+    <string name="pending_to_light">Переключение на светлую…</string>
+    <string name="instant_label">Мгновенно</string>
+    <string name="seconds_format">%d с</string>
+    <string name="lux_format">%d лк</string>
+    <string name="lux_placeholder">-- лк</string>
+
+    <string name="root_required_desc">Требуется Root-доступ (Magisk / KernelSU / APatch) для переключения системной темы.</string>
+    <string name="bg_optimize_desc">Добавьте в белый список Doze и разрешите работу в фоне.</string>
+    <string name="root_ready_compact">✓ Root получен · Фон оптимизирован</string>
+
+    <string name="diagnostics_title">Диагностика и тест</string>
+    <string name="test_switch_light">Тест светлой</string>
+    <string name="test_switch_dark">Тест темной</string>
+    <string name="recent_logs_empty">Нет недавних событий.</string>
+
+    <string name="notif_channel_name">Фоновая служба SenseDark</string>
+    <string name="notif_running_light">Работает · Светлая</string>
+    <string name="notif_running_dark">Работает · Темная</string>
+    <string name="notif_paused_manual">Пауза (ручная смена), возобновление при разблокировке</string>
+    <string name="notif_yielded_schedule">Уступлено системному расписанию</string>
+
+    <string name="tile_off">Выкл</string>
+    <string name="tile_yielded">Уступлено</string>
+    <string name="tile_paused">Пауза</string>
+    <string name="tile_running">Активно</string>
+
+    <string name="action_about">О программе</string>
+    <string name="about_title">О SenseDark</string>
+    <string name="about_version_label">Версия %1$s (%2$d)</string>
+    <string name="about_summary">Автоматически переключает системную темную тему по датчику освещенности (люкс) с гистерезисом и защитой от ложных срабатываний.</string>
+    <string name="about_package_label">Пакет</string>
+    <string name="about_github_label">Репозиторий GitHub</string>
+    <string name="exit_card_title">Фоновая работа и выход</string>
+    <string name="exit_card_hint">• Закрыть только окно: вернитесь домой или смахните из недавних — служба продолжит работу.\n• Полностью остановить и освободить память: нажмите «Остановить службу и выйти» ниже.</string>
+    <string name="btn_stop_and_exit">Остановить службу и выйти</string>
+    <string name="notif_action_stop_exit">Остановить и выйти</string>
+    <string name="notif_silent_running">Фоновое автопереключение активно</string>
+
+    <string name="status_paused_power_save">Пауза (Энергосбережение)</string>
+    <string name="power_save_active_chip">Энергосбережение</string>
+
+    <string name="backend_card_title">Режим прав и фон</string>
+    <string name="backend_mode_label">Режим доступа</string>
+    <string name="backend_auto">Авто</string>
+    <string name="backend_shizuku">Shizuku</string>
+    <string name="backend_root">Root</string>
+    <string name="backend_active_shizuku">Активно: Shizuku</string>
+    <string name="backend_active_root">Активно: Root</string>
+    <string name="backend_active_none">Нет прав</string>
+    <string name="shizuku_status_granted">Shizuku разрешен</string>
+    <string name="shizuku_status_permission_required">Нужно право Shizuku</string>
+    <string name="shizuku_status_not_running">Shizuku не запущен</string>
+    <string name="shizuku_status_denied">Shizuku отклонен</string>
+    <string name="shizuku_status_unknown">Shizuku не проверен</string>
+    <string name="btn_request_shizuku">Разрешить Shizuku</string>
+
+    <string name="power_save_title">Режим энергосбережения</string>
+    <string name="power_save_keep_normal">Без изменений</string>
+    <string name="power_save_slow_sampling">Реже</string>
+    <string name="power_save_pause">Пауза</string>
+    <string name="power_save_interval_title">Интервал при экономии</string>
+    <string name="power_save_interval_desc">Интервал опроса датчика при включенном энергосбережении.</string>
+
+    <string name="notif_silent_tip">На Android 13+ разрешение на уведомления не запрашивается — работа полностью незаметна. На Android 12 и ниже уведомление можно скрыть в настройках без остановки службы.</string>
+    <string name="btn_notification_settings">Настройки уведомлений</string>
+</resources>

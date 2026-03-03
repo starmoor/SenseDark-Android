@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 左半填充半圆 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,30 A24,24 0 0,0 54,78 Z" />
+    <!-- 白色外圆环 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,30 A24,24 0 1,1 54,78 A24,24 0 1,1 54,30 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.5" />
+</vector>
