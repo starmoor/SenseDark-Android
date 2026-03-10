@@ -2,7 +2,7 @@
 
 Switches the system Light/Dark theme automatically based on the ambient light sensor. Requires root (Magisk / KernelSU / APatch).
 
-<p><img src="docs/screenshot.jpg" width="300" alt="The SenseDark app: live lux readout, current-mode badge, threshold and delay sliders"></p>
+<p><img src="docs/screenshot-1.jpg" width="300" alt="The SenseDark app: live lux readout, current-mode badge, threshold and delay sliders"> <img src="docs/screenshot-2.jpg" width="300" alt="Permission mode with root granted, background behaviour and the diagnostics section"></p>
 
 The app samples the light sensor through `SensorManager`, applies hysteresis with two thresholds plus a hold time, and flips the theme via a root shell running `cmd uimode night yes|no`, falling back to `settings put secure ui_night_mode` where the command is missing. Screen-off pauses sampling, a manual theme change pauses automation until the next unlock, and a quick-settings tile toggles the whole thing.
 
