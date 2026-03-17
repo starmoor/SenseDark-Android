@@ -341,4 +341,15 @@ class AmbientDecisionEngineTest {
         runCurrent()
         assertEquals(listOf(true), h.switchCalls)
     }
+
+    @Test
+    fun `sanitized enforces new up and down lux bounds`() {
+        val clamped = SenseDarkPrefs(upLux = 450, downLux = 80).sanitized()
+        assertEquals(SenseDarkPrefs.MAX_UP_LUX, clamped.upLux)
+        assertEquals(SenseDarkPrefs.MAX_DOWN_LUX, clamped.downLux)
+
+        val validHigh = SenseDarkPrefs(upLux = 250, downLux = 50).sanitized()
+        assertEquals(250, validHigh.upLux)
+        assertEquals(50, validHigh.downLux)
+    }
 }

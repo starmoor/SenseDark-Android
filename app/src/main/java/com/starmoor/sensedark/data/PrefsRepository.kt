@@ -29,6 +29,7 @@ class PrefsRepository(private val context: Context) {
         val PRIVILEGE_BACKEND = stringPreferencesKey("privilege_backend")
         val POWER_SAVE_POLICY = stringPreferencesKey("power_save_policy")
         val POWER_SAVE_SAMPLING_INTERVAL_SEC = intPreferencesKey("power_save_sampling_interval_sec")
+        val FOREGROUND_SERVICE = booleanPreferencesKey("foreground_service")
     }
 
     val prefsFlow: Flow<SenseDarkPrefs> = context.dataStore.data
@@ -55,6 +56,7 @@ class PrefsRepository(private val context: Context) {
             mutablePrefs[Keys.PRIVILEGE_BACKEND] = updated.privilegeBackend.name
             mutablePrefs[Keys.POWER_SAVE_POLICY] = updated.powerSavePolicy.name
             mutablePrefs[Keys.POWER_SAVE_SAMPLING_INTERVAL_SEC] = updated.powerSaveSamplingIntervalSec
+            mutablePrefs[Keys.FOREGROUND_SERVICE] = updated.foregroundService
         }
     }
 
@@ -68,7 +70,7 @@ class PrefsRepository(private val context: Context) {
             ?: PrivilegeBackend.AUTO
         val powerSavePolicy = prefs[Keys.POWER_SAVE_POLICY]
             ?.let { runCatching { PowerSavePolicy.valueOf(it) }.getOrNull() }
-            ?: PowerSavePolicy.SLOW_SAMPLING
+            ?: PowerSavePolicy.KEEP_NORMAL
 
         return SenseDarkPrefs(
             enabled = prefs[Keys.ENABLED] ?: false,
@@ -80,7 +82,8 @@ class PrefsRepository(private val context: Context) {
             startOnBoot = prefs[Keys.START_ON_BOOT] ?: true,
             privilegeBackend = backend,
             powerSavePolicy = powerSavePolicy,
-            powerSaveSamplingIntervalSec = prefs[Keys.POWER_SAVE_SAMPLING_INTERVAL_SEC] ?: 30
+            powerSaveSamplingIntervalSec = prefs[Keys.POWER_SAVE_SAMPLING_INTERVAL_SEC] ?: 30,
+            foregroundService = prefs[Keys.FOREGROUND_SERVICE] ?: false
         )
     }
 }

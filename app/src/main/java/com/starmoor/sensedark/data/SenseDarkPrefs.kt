@@ -21,14 +21,15 @@ data class SenseDarkPrefs(
     val pauseOnManual: Boolean = true,
     val startOnBoot: Boolean = true,
     val privilegeBackend: PrivilegeBackend = PrivilegeBackend.AUTO,
-    val powerSavePolicy: PowerSavePolicy = PowerSavePolicy.SLOW_SAMPLING,
-    val powerSaveSamplingIntervalSec: Int = 30
+    val powerSavePolicy: PowerSavePolicy = PowerSavePolicy.KEEP_NORMAL,
+    val powerSaveSamplingIntervalSec: Int = 30,
+    val foregroundService: Boolean = false
 ) {
     /** 统一钳制，防止异常配置或 downLux >= upLux 导致滞回失效 */
     fun sanitized(): SenseDarkPrefs {
-        val safeUp = upLux.coerceIn(1, 100)
-        val rawDown = downLux.coerceIn(0, 100)
-        val safeDown = if (rawDown >= safeUp) (safeUp - 2).coerceAtLeast(0) else rawDown
+        val safeUp = upLux.coerceIn(MIN_UP_LUX, MAX_UP_LUX)
+        val rawDown = downLux.coerceIn(MIN_DOWN_LUX, MAX_DOWN_LUX)
+        val safeDown = if (rawDown >= safeUp) (safeUp - 2).coerceAtLeast(MIN_DOWN_LUX) else rawDown
         return copy(
             upLux = safeUp,
             downLux = safeDown,
@@ -36,5 +37,12 @@ data class SenseDarkPrefs(
             samplingIntervalSec = samplingIntervalSec.coerceIn(1, 15),
             powerSaveSamplingIntervalSec = powerSaveSamplingIntervalSec.coerceIn(10, 60)
         )
+    }
+
+    companion object {
+        const val MIN_UP_LUX = 1
+        const val MAX_UP_LUX = 300
+        const val MIN_DOWN_LUX = 0
+        const val MAX_DOWN_LUX = 50
     }
 }
