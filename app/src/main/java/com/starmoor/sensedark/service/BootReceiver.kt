@@ -21,7 +21,7 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 val prefs = PrefsRepository(appContext).prefsFlow.first()
                 if (prefs.enabled && prefs.startOnBoot) {
-                    SenseDarkService.start(appContext)
+                    SenseDarkService.start(appContext, foreground = prefs.foregroundService)
                 }
             } catch (e: Exception) {
                 RuntimeState.appendLog(

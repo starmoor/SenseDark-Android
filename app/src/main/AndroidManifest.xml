@@ -3,7 +3,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- 声明环境光传感器为非强制（允许无传感器模拟器安装，运行时提示不支持） -->
     <uses-feature android:name="android.hardware.sensor.light" android:required="false" />
@@ -42,7 +41,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Continuous ambient light sensor monitoring for automatic system dark mode switching on rooted devices" />
+                android:value="Optional foreground service for ambient light sensor monitoring" />
         </service>
 
         <receiver

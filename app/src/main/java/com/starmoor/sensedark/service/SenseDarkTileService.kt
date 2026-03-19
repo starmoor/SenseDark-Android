@@ -35,12 +35,12 @@ class SenseDarkTileService : TileService() {
             val snapshot = RuntimeState.snapshot.value
 
             if (prefs.enabled && snapshot.yieldedToSystemSchedule) {
-                SenseDarkService.retakeControl(applicationContext)
+                SenseDarkService.retakeControl(applicationContext, foreground = prefs.foregroundService)
             } else {
                 val nextEnabled = !prefs.enabled
                 repo.setEnabled(nextEnabled)
                 if (nextEnabled) {
-                    SenseDarkService.start(applicationContext)
+                    SenseDarkService.start(applicationContext, foreground = prefs.foregroundService)
                 } else {
                     SenseDarkService.stop(applicationContext)
                 }

@@ -32,7 +32,6 @@ import com.starmoor.sensedark.engine.AmbientDecisionEngine
 import com.starmoor.sensedark.root.PrivilegedSystemController
 import com.starmoor.sensedark.root.RootSystemController
 import com.starmoor.sensedark.shizuku.ShizukuController
-import com.starmoor.sensedark.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,6 +49,7 @@ class SenseDarkService : Service() {
 
     private var receiverRegistered = false
     private var observerRegistered = false
+    private var isForegroundActive = false
 
     private val systemReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -152,16 +152,19 @@ class SenseDarkService : Service() {
             powerSaveActive = initialPowerSave
         )
 
-        ensureNotificationChannel()
-        startForegroundCompat(buildNotification(getString(R.string.notif_silent_running)))
-
         registerReceivers()
         registerNightModeObserver()
 
         serviceScope.launch {
             val savedPrefs = prefsRepository.prefsFlow.first()
             val backend = PrivilegedSystemController.refreshAndResolveBackend(savedPrefs.privilegeBackend)
-            val bgOpt = RootSystemController.isInDozeWhitelist(applicationContext)
+            var bgOpt = RootSystemController.isInDozeWhitelist(applicationContext)
+            if (!bgOpt && backend != ActiveBackend.NONE) {
+                bgOpt = PrivilegedSystemController.optimizeBackgroundPolicy(
+                    applicationContext,
+                    savedPrefs.privilegeBackend
+                )
+            }
             RuntimeState.update {
                 it.copy(
                     serviceRunning = true,
@@ -181,6 +184,14 @@ class SenseDarkService : Service() {
                         engine.stop()
                         stopSelf()
                     } else {
+                        if (prefs.foregroundService && !isForegroundActive) {
+                            ensureNotificationChannel()
+                            startForegroundCompat(buildNotification(getString(R.string.notif_silent_running)))
+                            isForegroundActive = true
+                        } else if (!prefs.foregroundService && isForegroundActive) {
+                            ServiceCompat.stopForeground(this@SenseDarkService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                            isForegroundActive = false
+                        }
                         engine.onPrefsUpdated(prefs)
                     }
                 }
@@ -220,7 +231,10 @@ class SenseDarkService : Service() {
         sensorMonitor.release()
         ShizukuController.unbind()
         serviceScope.cancel()
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        if (isForegroundActive) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            isForegroundActive = false
+        }
         RuntimeState.update {
             it.copy(
                 serviceRunning = false,
@@ -301,7 +315,7 @@ class SenseDarkService : Service() {
     }
 
     private fun buildNotification(subtitle: String): Notification {
-        val launchIntent = Intent(this, MainActivity::class.java).apply {
+        val launchIntent = Intent(this, com.starmoor.sensedark.ui.MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val pendingIntent = PendingIntent.getActivity(
@@ -342,27 +356,39 @@ class SenseDarkService : Service() {
         private const val ACTION_STOP_AND_EXIT = "com.starmoor.sensedark.action.STOP_AND_EXIT"
         private const val EXTRA_TARGET_DARK = "target_dark"
 
-        fun start(context: Context) {
+        fun start(context: Context, foreground: Boolean = false) {
             val intent = Intent(context, SenseDarkService::class.java)
-            ContextCompat.startForegroundService(context, intent)
+            if (foreground) {
+                ContextCompat.startForegroundService(context, intent)
+            } else {
+                runCatching { context.startService(intent) }
+            }
         }
 
         fun stop(context: Context) {
             context.stopService(Intent(context, SenseDarkService::class.java))
         }
 
-        fun retakeControl(context: Context) {
+        fun retakeControl(context: Context, foreground: Boolean = false) {
             val intent = Intent(context, SenseDarkService::class.java).apply {
                 action = ACTION_RETAKE_CONTROL
             }
-            ContextCompat.startForegroundService(context, intent)
+            if (foreground) {
+                ContextCompat.startForegroundService(context, intent)
+            } else {
+                runCatching { context.startService(intent) }
+            }
         }
 
-        fun resumeManual(context: Context) {
+        fun resumeManual(context: Context, foreground: Boolean = false) {
             val intent = Intent(context, SenseDarkService::class.java).apply {
                 action = ACTION_RESUME_MANUAL
             }
-            ContextCompat.startForegroundService(context, intent)
+            if (foreground) {
+                ContextCompat.startForegroundService(context, intent)
+            } else {
+                runCatching { context.startService(intent) }
+            }
         }
 
         fun notifyTestSelfSwitch(context: Context, targetDark: Boolean) {

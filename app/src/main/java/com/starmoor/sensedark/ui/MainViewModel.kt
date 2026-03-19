@@ -45,7 +45,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val saved = prefsRepo.prefsFlow.first()
             PrivilegedSystemController.refreshAndResolveBackend(saved.privilegeBackend)
             if (saved.enabled && !RuntimeState.snapshot.value.serviceRunning) {
-                SenseDarkService.start(appContext)
+                SenseDarkService.start(appContext, foreground = saved.foregroundService)
             }
         }
     }
@@ -92,7 +92,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             prefsRepo.setEnabled(enable)
             if (enable) {
-                SenseDarkService.start(appContext)
+                SenseDarkService.start(appContext, foreground = prefs.value.foregroundService)
             } else {
                 SenseDarkService.stop(appContext)
             }
@@ -100,11 +100,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun retakeControl() {
-        SenseDarkService.retakeControl(appContext)
+        SenseDarkService.retakeControl(appContext, foreground = prefs.value.foregroundService)
     }
 
     fun resumeManual() {
-        SenseDarkService.resumeManual(appContext)
+        SenseDarkService.resumeManual(appContext, foreground = prefs.value.foregroundService)
+    }
+
+    fun updateForegroundService(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.updatePrefs { it.copy(foregroundService = enabled) }
+        }
     }
 
     fun requestRoot() {
@@ -147,9 +153,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateUpLux(value: Int) {
         viewModelScope.launch {
             prefsRepo.updatePrefs { current ->
-                val clampedUp = value.coerceIn(1, 100)
+                val clampedUp = value.coerceIn(SenseDarkPrefs.MIN_UP_LUX, SenseDarkPrefs.MAX_UP_LUX)
                 val adjustedDown = if (current.downLux >= clampedUp) {
-                    (clampedUp - 1).coerceAtLeast(0)
+                    (clampedUp - 1).coerceAtLeast(SenseDarkPrefs.MIN_DOWN_LUX)
                 } else {
                     current.downLux
                 }
@@ -161,8 +167,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateDownLux(value: Int) {
         viewModelScope.launch {
             prefsRepo.updatePrefs { current ->
-                val maxDown = (current.upLux - 1).coerceAtLeast(0)
-                current.copy(downLux = value.coerceIn(0, maxDown))
+                val maxDown = minOf(
+                    SenseDarkPrefs.MAX_DOWN_LUX,
+                    (current.upLux - 1).coerceAtLeast(SenseDarkPrefs.MIN_DOWN_LUX)
+                )
+                current.copy(downLux = value.coerceIn(SenseDarkPrefs.MIN_DOWN_LUX, maxDown))
             }
         }
     }
