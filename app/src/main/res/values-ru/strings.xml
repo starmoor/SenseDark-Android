@@ -51,12 +51,6 @@
     <string name="test_switch_dark">Тест темной</string>
     <string name="recent_logs_empty">Нет недавних событий.</string>
 
-    <string name="notif_channel_name">Фоновая служба SenseDark</string>
-    <string name="notif_running_light">Работает · Светлая</string>
-    <string name="notif_running_dark">Работает · Темная</string>
-    <string name="notif_paused_manual">Пауза (ручная смена), возобновление при разблокировке</string>
-    <string name="notif_yielded_schedule">Уступлено системному расписанию</string>
-
     <string name="tile_off">Выкл</string>
     <string name="tile_yielded">Уступлено</string>
     <string name="tile_paused">Пауза</string>
@@ -69,10 +63,13 @@
     <string name="about_package_label">Пакет</string>
     <string name="about_github_label">Репозиторий GitHub</string>
     <string name="exit_card_title">Фоновая работа и выход</string>
-    <string name="exit_card_hint">• Закрыть только окно: вернитесь домой или смахните из недавних — служба продолжит работу.\n• Полностью остановить и освободить память: нажмите «Остановить службу и выйти» ниже.</string>
+    <string name="exit_card_hint">Приложение состоит из окна настроек и фоновой службы автопереключения:\n• Закрыть только окно: вернитесь домой или смахните из недавних — фоновая служба продолжит работу.\n• Полностью остановить и выйти: нажмите «Остановить службу и выйти» ниже, чтобы остановить службу и освободить всю память.\n• Удаление приложения: при удалении приложения система автоматически останавливает и полностью удаляет фоновую службу и локальные настройки.</string>
     <string name="btn_stop_and_exit">Остановить службу и выйти</string>
-    <string name="notif_action_stop_exit">Остановить и выйти</string>
+    <string name="notif_channel_name">Служба SenseDark</string>
     <string name="notif_silent_running">Фоновое автопереключение активно</string>
+    <string name="notif_action_stop_exit">Остановить и выйти</string>
+    <string name="foreground_service_title">Приоритетная служба (уведомление)</string>
+    <string name="foreground_service_desc">Показывает постоянное уведомление для защиты от выгрузки системой; выключите для полной незаметности.</string>
 
     <string name="status_paused_power_save">Пауза (Энергосбережение)</string>
     <string name="power_save_active_chip">Энергосбережение</string>
@@ -99,6 +96,12 @@
     <string name="power_save_interval_title">Интервал при экономии</string>
     <string name="power_save_interval_desc">Интервал опроса датчика при включенном энергосбережении.</string>
 
-    <string name="notif_silent_tip">На Android 13+ разрешение на уведомления не запрашивается — работа полностью незаметна. На Android 12 и ниже уведомление можно скрыть в настройках без остановки службы.</string>
-    <string name="btn_notification_settings">Настройки уведомлений</string>
+    <string name="input_range_hint">Допустимый диапазон: %1$d – %2$d</string>
+
+    <string name="action_language">Язык</string>
+    <string name="dialog_language_title">Язык приложения</string>
+    <string name="language_system">Как в системе</string>
+    <string name="language_zh_cn">简体中文</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
 </resources>

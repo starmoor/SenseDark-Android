@@ -3,7 +3,12 @@ package com.starmoor.sensedark.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ScrollView
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,34 +23,38 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCompositionContext
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,15 +63,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.starmoor.sensedark.BuildConfig
 import com.starmoor.sensedark.R
 import com.starmoor.sensedark.data.ActiveBackend
+import com.starmoor.sensedark.data.AppLanguage
 import com.starmoor.sensedark.data.DiagnosticEvent
 import com.starmoor.sensedark.data.PowerSavePolicy
 import com.starmoor.sensedark.data.PrivilegeBackend
@@ -80,6 +100,7 @@ import kotlin.math.roundToInt
 fun SenseDarkScreen(
     prefs: SenseDarkPrefs,
     snapshot: SenseDarkSnapshot,
+    currentLanguage: AppLanguage,
     showScheduleConflictDialog: Boolean,
     onMasterToggle: (Boolean) -> Unit,
     onConfirmTakeover: () -> Unit,
@@ -89,6 +110,7 @@ fun SenseDarkScreen(
     onRequestRoot: () -> Unit,
     onRequestShizuku: () -> Unit,
     onPrivilegeBackendChange: (PrivilegeBackend) -> Unit,
+    onForegroundServiceChange: (Boolean) -> Unit,
     onOptimizeBackground: () -> Unit,
     onUpLuxChange: (Int) -> Unit,
     onDownLuxChange: (Int) -> Unit,
@@ -100,10 +122,12 @@ fun SenseDarkScreen(
     onPowerSaveSamplingIntervalChange: (Int) -> Unit,
     onTestLight: () -> Unit,
     onTestDark: () -> Unit,
+    onLanguageChange: (AppLanguage) -> Unit,
     onStopAndExit: () -> Unit
 ) {
     val context = LocalContext.current
     var showAboutDialog by rememberSaveable { mutableStateOf(false) }
+    var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showScheduleConflictDialog) {
         AlertDialog(
@@ -127,11 +151,28 @@ fun SenseDarkScreen(
         AboutDialog(onDismiss = { showAboutDialog = false })
     }
 
+    if (showLanguageDialog) {
+        LanguageDialog(
+            currentLanguage = currentLanguage,
+            onSelect = { lang ->
+                showLanguageDialog = false
+                onLanguageChange(lang)
+            },
+            onDismiss = { showLanguageDialog = false }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
+                    IconButton(onClick = { showLanguageDialog = true }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_language),
+                            contentDescription = stringResource(R.string.action_language)
+                        )
+                    }
                     IconButton(onClick = { showAboutDialog = true }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_info),
@@ -153,56 +194,85 @@ fun SenseDarkScreen(
             )
         }
     ) { innerPadding ->
-        Column(
+        val parentContext = rememberCompositionContext()
+        val currentPrefs by rememberUpdatedState(prefs)
+        val currentSnapshot by rememberUpdatedState(snapshot)
+
+        // Wrap Compose content in a native ScrollView so legacy ROM scroll-capture
+        // services (e.g. Android 9 / MIUI 11) detect a scrollable View in the hierarchy.
+        AndroidView(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            HeroStatusCard(
-                prefs = prefs,
-                snapshot = snapshot,
-                onMasterToggle = onMasterToggle,
-                onRetakeControl = onRetakeControl,
-                onResumeManual = onResumeManual
-            )
+                .padding(innerPadding),
+            factory = { ctx ->
+                ScrollView(ctx).apply {
+                    overScrollMode = View.OVER_SCROLL_ALWAYS
+                    val composeView = ComposeView(ctx).apply {
+                        setParentCompositionContext(parentContext)
+                        setViewCompositionStrategy(
+                            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+                        )
+                        setContent {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                HeroStatusCard(
+                                    prefs = currentPrefs,
+                                    snapshot = currentSnapshot,
+                                    onMasterToggle = onMasterToggle,
+                                    onRetakeControl = onRetakeControl,
+                                    onResumeManual = onResumeManual
+                                )
 
-            BackendAndBackgroundCard(
-                prefs = prefs,
-                snapshot = snapshot,
-                onPrivilegeBackendChange = onPrivilegeBackendChange,
-                onRequestShizuku = onRequestShizuku,
-                onRequestRoot = onRequestRoot,
-                onOptimizeBackground = onOptimizeBackground
-            )
+                                ConfigurationCard(
+                                    prefs = currentPrefs,
+                                    onUpLuxChange = onUpLuxChange,
+                                    onDownLuxChange = onDownLuxChange,
+                                    onSwitchDelayChange = onSwitchDelayChange,
+                                    onSamplingIntervalChange = onSamplingIntervalChange,
+                                    onPauseOnManualChange = onPauseOnManualChange,
+                                    onStartOnBootChange = onStartOnBootChange,
+                                    onPowerSavePolicyChange = onPowerSavePolicyChange,
+                                    onPowerSaveSamplingIntervalChange = onPowerSaveSamplingIntervalChange
+                                )
 
-            ConfigurationCard(
-                prefs = prefs,
-                onUpLuxChange = onUpLuxChange,
-                onDownLuxChange = onDownLuxChange,
-                onSwitchDelayChange = onSwitchDelayChange,
-                onSamplingIntervalChange = onSamplingIntervalChange,
-                onPauseOnManualChange = onPauseOnManualChange,
-                onStartOnBootChange = onStartOnBootChange,
-                onPowerSavePolicyChange = onPowerSavePolicyChange,
-                onPowerSaveSamplingIntervalChange = onPowerSaveSamplingIntervalChange
-            )
+                                BackendAndBackgroundCard(
+                                    prefs = currentPrefs,
+                                    snapshot = currentSnapshot,
+                                    onPrivilegeBackendChange = onPrivilegeBackendChange,
+                                    onForegroundServiceChange = onForegroundServiceChange,
+                                    onRequestShizuku = onRequestShizuku,
+                                    onRequestRoot = onRequestRoot,
+                                    onOptimizeBackground = onOptimizeBackground
+                                )
 
-            DiagnosticsCard(
-                snapshot = snapshot,
-                onTestLight = onTestLight,
-                onTestDark = onTestDark
-            )
+                                BackgroundAndExitCard(
+                                    onStopAndExit = onStopAndExit
+                                )
 
-            BackgroundAndExitCard(
-                onOpenAbout = { showAboutDialog = true },
-                onStopAndExit = onStopAndExit
-            )
+                                DiagnosticsCard(
+                                    snapshot = currentSnapshot,
+                                    onTestLight = onTestLight,
+                                    onTestDark = onTestDark
+                                )
 
-            Spacer(modifier = Modifier.height(16.dp))
-        }
+                                Spacer(modifier = Modifier.height(16.dp))
+                            }
+                        }
+                    }
+                    addView(
+                        composeView,
+                        ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        )
+                    )
+                }
+            }
+        )
     }
 }
 
@@ -225,6 +295,8 @@ private fun HeroStatusCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
     ) {
         Column(
@@ -316,19 +388,50 @@ private fun HeroStatusCard(
                     )
                 }
 
-                Column(horizontalAlignment = Alignment.End) {
-                    AssistChip(
-                        onClick = {},
-                        label = {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val badgeContainer = if (snapshot.isDarkNow) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                    }
+                    val badgeContent = if (snapshot.isDarkNow) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = badgeContainer,
+                        border = BorderStroke(0.5.dp, badgeContent.copy(alpha = 0.2f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(
+                                    if (snapshot.isDarkNow) R.drawable.ic_dark_mode else R.drawable.ic_light_mode
+                                ),
+                                contentDescription = null,
+                                tint = badgeContent,
+                                modifier = Modifier.size(15.dp)
+                            )
                             Text(
                                 text = if (snapshot.isDarkNow) {
                                     stringResource(R.string.appearance_dark)
                                 } else {
                                     stringResource(R.string.appearance_light)
-                                }
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = badgeContent
                             )
                         }
-                    )
+                    }
                     val pending = snapshot.pendingTargetDark
                     if (pending != null) {
                         Text(
@@ -374,13 +477,14 @@ private fun HysteresisBar(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(14.dp)
-                .clip(RoundedCornerShape(7.dp))
+                .height(12.dp)
+                .clip(RoundedCornerShape(6.dp))
         ) {
+            val maxScale = SenseDarkPrefs.MAX_UP_LUX.toFloat()
             val w = size.width
             val h = size.height
-            val downX = (downLux.coerceIn(0, 100) / 100f) * w
-            val upX = (upLux.coerceIn(1, 100) / 100f) * w
+            val downX = (downLux.coerceIn(SenseDarkPrefs.MIN_DOWN_LUX, SenseDarkPrefs.MAX_DOWN_LUX) / maxScale) * w
+            val upX = (upLux.coerceIn(SenseDarkPrefs.MIN_UP_LUX, SenseDarkPrefs.MAX_UP_LUX) / maxScale) * w
 
             drawRect(color = darkZoneColor, topLeft = Offset.Zero, size = Size(downX, h))
             drawRect(
@@ -395,12 +499,19 @@ private fun HysteresisBar(
             )
 
             if (liveLux != null) {
-                val luxX = (liveLux.coerceIn(0f, 100f) / 100f) * w
-                drawLine(
+                val radius = h * 0.42f
+                val luxX = ((liveLux.coerceIn(0f, maxScale) / maxScale) * w)
+                    .coerceIn(radius, (w - radius).coerceAtLeast(radius))
+                drawCircle(
                     color = indicatorColor,
-                    start = Offset(luxX, 0f),
-                    end = Offset(luxX, h),
-                    strokeWidth = 6f
+                    radius = radius,
+                    center = Offset(luxX, h / 2f)
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = radius,
+                    center = Offset(luxX, h / 2f),
+                    style = Stroke(width = 2.5f)
                 )
             }
         }
@@ -414,7 +525,7 @@ private fun HysteresisBar(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text("100+", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${SenseDarkPrefs.MAX_UP_LUX}+", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -424,6 +535,7 @@ private fun BackendAndBackgroundCard(
     prefs: SenseDarkPrefs,
     snapshot: SenseDarkSnapshot,
     onPrivilegeBackendChange: (PrivilegeBackend) -> Unit,
+    onForegroundServiceChange: (Boolean) -> Unit,
     onRequestShizuku: () -> Unit,
     onRequestRoot: () -> Unit,
     onOptimizeBackground: () -> Unit
@@ -441,7 +553,11 @@ private fun BackendAndBackgroundCard(
         ShizukuStatus.UNKNOWN -> stringResource(R.string.shizuku_status_unknown)
     }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -467,22 +583,15 @@ private fun BackendAndBackgroundCard(
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(
+            CompactSegmentedSelector(
+                options = listOf(
                     PrivilegeBackend.AUTO to R.string.backend_auto,
                     PrivilegeBackend.SHIZUKU to R.string.backend_shizuku,
                     PrivilegeBackend.ROOT to R.string.backend_root
-                ).forEach { (backend, labelRes) ->
-                    FilterChip(
-                        selected = prefs.privilegeBackend == backend,
-                        onClick = { onPrivilegeBackendChange(backend) },
-                        label = { Text(stringResource(labelRes)) }
-                    )
-                }
-            }
+                ),
+                selected = prefs.privilegeBackend,
+                onSelect = onPrivilegeBackendChange
+            )
 
             if (snapshot.activeBackend == ActiveBackend.NONE) {
                 Text(
@@ -527,6 +636,15 @@ private fun BackendAndBackgroundCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+            SwitchSettingItem(
+                title = stringResource(R.string.foreground_service_title),
+                description = stringResource(R.string.foreground_service_desc),
+                checked = prefs.foregroundService,
+                onCheckedChange = onForegroundServiceChange
+            )
         }
     }
 }
@@ -543,34 +661,45 @@ private fun ConfigurationCard(
     onPowerSavePolicyChange: (PowerSavePolicy) -> Unit,
     onPowerSaveSamplingIntervalChange: (Int) -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
+        val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             SliderSettingItem(
                 title = stringResource(R.string.light_threshold_title),
                 valueLabel = stringResource(R.string.lux_format, prefs.upLux),
                 description = stringResource(R.string.light_threshold_desc),
+                iconRes = R.drawable.ic_light_mode,
                 value = prefs.upLux.toFloat(),
-                valueRange = 1f..100f,
-                steps = 98,
+                valueRange = SenseDarkPrefs.MIN_UP_LUX.toFloat()..SenseDarkPrefs.MAX_UP_LUX.toFloat(),
+                steps = 0,
+                numericInputRange = SenseDarkPrefs.MIN_UP_LUX..SenseDarkPrefs.MAX_UP_LUX,
+                currentNumericValue = prefs.upLux,
                 onValueChange = { onUpLuxChange(it.roundToInt()) }
             )
 
-            HorizontalDivider()
+            HorizontalDivider(color = dividerColor)
 
             SliderSettingItem(
                 title = stringResource(R.string.dark_threshold_title),
                 valueLabel = stringResource(R.string.lux_format, prefs.downLux),
                 description = stringResource(R.string.dark_threshold_desc),
+                iconRes = R.drawable.ic_dark_mode,
                 value = prefs.downLux.toFloat(),
-                valueRange = 0f..100f,
-                steps = 99,
+                valueRange = SenseDarkPrefs.MIN_DOWN_LUX.toFloat()..SenseDarkPrefs.MAX_DOWN_LUX.toFloat(),
+                steps = 0,
+                numericInputRange = SenseDarkPrefs.MIN_DOWN_LUX..SenseDarkPrefs.MAX_DOWN_LUX,
+                currentNumericValue = prefs.downLux,
                 onValueChange = { onDownLuxChange(it.roundToInt()) }
             )
 
-            HorizontalDivider()
+            HorizontalDivider(color = dividerColor)
 
             SliderSettingItem(
                 title = stringResource(R.string.switch_delay_title),
@@ -580,25 +709,31 @@ private fun ConfigurationCard(
                     stringResource(R.string.seconds_format, prefs.switchDelaySec)
                 },
                 description = stringResource(R.string.switch_delay_desc),
+                iconRes = R.drawable.ic_timer,
                 value = prefs.switchDelaySec.toFloat(),
                 valueRange = 0f..15f,
                 steps = 14,
+                numericInputRange = 0..15,
+                currentNumericValue = prefs.switchDelaySec,
                 onValueChange = { onSwitchDelayChange(it.roundToInt()) }
             )
 
-            HorizontalDivider()
+            HorizontalDivider(color = dividerColor)
 
             SliderSettingItem(
                 title = stringResource(R.string.sampling_interval_title),
                 valueLabel = stringResource(R.string.seconds_format, prefs.samplingIntervalSec),
                 description = stringResource(R.string.sampling_interval_desc),
+                iconRes = R.drawable.ic_sampling,
                 value = prefs.samplingIntervalSec.toFloat(),
                 valueRange = 1f..15f,
                 steps = 13,
+                numericInputRange = 1..15,
+                currentNumericValue = prefs.samplingIntervalSec,
                 onValueChange = { onSamplingIntervalChange(it.roundToInt()) }
             )
 
-            HorizontalDivider()
+            HorizontalDivider(color = dividerColor)
 
             SwitchSettingItem(
                 title = stringResource(R.string.pause_manual_title),
@@ -607,7 +742,7 @@ private fun ConfigurationCard(
                 onCheckedChange = onPauseOnManualChange
             )
 
-            HorizontalDivider()
+            HorizontalDivider(color = dividerColor)
 
             SwitchSettingItem(
                 title = stringResource(R.string.start_on_boot_title),
@@ -616,37 +751,44 @@ private fun ConfigurationCard(
                 onCheckedChange = onStartOnBootChange
             )
 
-            HorizontalDivider()
+            HorizontalDivider(color = dividerColor)
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.power_save_title),
-                    style = MaterialTheme.typography.titleSmall
-                )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf(
+                    Icon(
+                        painter = painterResource(R.drawable.ic_battery_saver),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.power_save_title),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                }
+                CompactSegmentedSelector(
+                    options = listOf(
                         PowerSavePolicy.KEEP_NORMAL to R.string.power_save_keep_normal,
                         PowerSavePolicy.SLOW_SAMPLING to R.string.power_save_slow_sampling,
                         PowerSavePolicy.PAUSE to R.string.power_save_pause
-                    ).forEach { (policy, labelRes) ->
-                        FilterChip(
-                            selected = prefs.powerSavePolicy == policy,
-                            onClick = { onPowerSavePolicyChange(policy) },
-                            label = { Text(stringResource(labelRes)) }
-                        )
-                    }
-                }
+                    ),
+                    selected = prefs.powerSavePolicy,
+                    onSelect = onPowerSavePolicyChange
+                )
                 if (prefs.powerSavePolicy == PowerSavePolicy.SLOW_SAMPLING) {
                     SliderSettingItem(
                         title = stringResource(R.string.power_save_interval_title),
                         valueLabel = stringResource(R.string.seconds_format, prefs.powerSaveSamplingIntervalSec),
                         description = stringResource(R.string.power_save_interval_desc),
+                        iconRes = R.drawable.ic_sampling,
                         value = prefs.powerSaveSamplingIntervalSec.toFloat(),
                         valueRange = 10f..60f,
                         steps = 49,
+                        numericInputRange = 10..60,
+                        currentNumericValue = prefs.powerSaveSamplingIntervalSec,
                         onValueChange = { onPowerSaveSamplingIntervalChange(it.roundToInt()) }
                     )
                 }
@@ -655,41 +797,216 @@ private fun ConfigurationCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SliderSettingItem(
     title: String,
     valueLabel: String,
     description: String,
+    @DrawableRes iconRes: Int? = null,
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
+    numericInputRange: IntRange? = null,
+    currentNumericValue: Int = value.roundToInt(),
     onValueChange: (Float) -> Unit
 ) {
+    var showInputDialog by rememberSaveable { mutableStateOf(false) }
+    var showHelp by rememberSaveable { mutableStateOf(false) }
+
+    if (showInputDialog && numericInputRange != null) {
+        var text by remember(currentNumericValue) { mutableStateOf(currentNumericValue.toString()) }
+        AlertDialog(
+            onDismissRequest = { showInputDialog = false },
+            title = { Text(title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { input ->
+                            text = input.filter { it.isDigit() }
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.input_range_hint,
+                            numericInputRange.first,
+                            numericInputRange.last
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val parsed = text.toIntOrNull()
+                        if (parsed != null) {
+                            onValueChange(parsed.coerceIn(numericInputRange.first, numericInputRange.last).toFloat())
+                        }
+                        showInputDialog = false
+                    }
+                ) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInputDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = title, style = MaterialTheme.typography.titleSmall)
-            Text(
-                text = valueLabel,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (iconRes != null) {
+                    Icon(
+                        painter = painterResource(iconRes),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Icon(
+                    painter = painterResource(R.drawable.ic_help_outline),
+                    contentDescription = title,
+                    tint = if (showHelp) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    },
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .clickable { showHelp = !showHelp }
+                        .padding(1.dp)
+                )
+            }
+            if (numericInputRange != null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(
+                        width = 0.8.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showInputDialog = true }
+                ) {
+                    Text(
+                        text = valueLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            } else {
+                Text(
+                    text = valueLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 28.dp) {
+            Slider(
+                value = value,
+                onValueChange = onValueChange,
+                valueRange = valueRange,
+                steps = steps,
+                colors = SliderDefaults.colors(
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
             )
         }
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = valueRange,
-            steps = steps
-        )
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        AnimatedVisibility(visible = showHelp) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp)
+            ) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> CompactSegmentedSelector(
+    options: List<Pair<T, Int>>,
+    selected: T,
+    onSelect: (T) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            options.forEach { (option, labelRes) ->
+                val isSelected = selected == option
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onSelect(option) }
+                ) {
+                    Text(
+                        text = stringResource(labelRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -731,7 +1048,11 @@ private fun DiagnosticsCard(
     var expanded by rememberSaveable { mutableStateOf(false) }
     val timeFormatter = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier
@@ -811,11 +1132,13 @@ private fun DiagnosticsCard(
 
 @Composable
 private fun BackgroundAndExitCard(
-    onOpenAbout: () -> Unit,
     onStopAndExit: () -> Unit
 ) {
-    val context = LocalContext.current
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -825,38 +1148,10 @@ private fun BackgroundAndExitCard(
                 style = MaterialTheme.typography.titleSmall
             )
             Text(
-                text = stringResource(R.string.notif_silent_tip),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
                 text = stringResource(R.string.exit_card_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        runCatching { context.startActivity(intent) }
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(stringResource(R.string.btn_notification_settings))
-                }
-                OutlinedButton(
-                    onClick = onOpenAbout,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(stringResource(R.string.action_about))
-                }
-            }
             FilledTonalButton(
                 onClick = onStopAndExit,
                 modifier = Modifier.fillMaxWidth()
@@ -901,22 +1196,74 @@ private fun AboutDialog(onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedButton(
-                    onClick = {
+                Text(
+                    text = githubUrl,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier.clickable {
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(githubUrl)).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         runCatching { context.startActivity(intent) }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(githubUrl, style = MaterialTheme.typography.bodySmall)
-                }
+                    }
+                )
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(android.R.string.ok))
+            }
+        }
+    )
+}
+
+@Composable
+private fun LanguageDialog(
+    currentLanguage: AppLanguage,
+    onSelect: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val options = listOf(
+        AppLanguage.SYSTEM to R.string.language_system,
+        AppLanguage.ZH_CN to R.string.language_zh_cn,
+        AppLanguage.RU to R.string.language_ru,
+        AppLanguage.EN to R.string.language_en
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dialog_language_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                options.forEach { (language, labelRes) ->
+                    val selected = language == currentLanguage
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                onClick = { onSelect(language) }
+                            )
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        RadioButton(
+                            selected = selected,
+                            onClick = null
+                        )
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.dialog_cancel))
             }
         }
     )

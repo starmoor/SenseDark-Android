@@ -51,12 +51,6 @@
     <string name="test_switch_dark">测试切深色</string>
     <string name="recent_logs_empty">暂无运行日志。</string>
 
-    <string name="notif_channel_name">光感深色后台服务</string>
-    <string name="notif_running_light">运行中 · 浅色</string>
-    <string name="notif_running_dark">运行中 · 深色</string>
-    <string name="notif_paused_manual">已暂停（手动切换），解锁后恢复</string>
-    <string name="notif_yielded_schedule">已让位给系统定时深色</string>
-
     <string name="tile_off">已关闭</string>
     <string name="tile_yielded">已让位</string>
     <string name="tile_paused">已暂停</string>
@@ -69,10 +63,13 @@
     <string name="about_package_label">包名</string>
     <string name="about_github_label">GitHub 开源仓库</string>
     <string name="exit_card_title">后台运行与退出</string>
-    <string name="exit_card_hint">• 仅关闭界面：直接返回桌面或从最近任务划掉本应用即可，后台自动切换会继续运行。\n• 彻底停止并释放全部内存：点击下方「停止服务并退出」。</string>
+    <string name="exit_card_hint">本应用由「设置界面」和「后台自动切换服务」两部分组成：\n• 仅关闭界面：直接返回桌面或从最近任务划掉窗口即可，后台服务会继续按光照自动切换深浅色。\n• 彻底停止并退出：点击下方「停止服务并退出」，会停止后台监控服务并释放全部内存。\n• 卸载应用：后台服务内置于应用内，卸载本应用时系统会同步停止并彻底移除该服务及本地配置，不会残留。</string>
     <string name="btn_stop_and_exit">停止服务并退出</string>
-    <string name="notif_action_stop_exit">停止并退出</string>
+    <string name="notif_channel_name">光感深色保活服务</string>
     <string name="notif_silent_running">自动光感切换运行中</string>
+    <string name="notif_action_stop_exit">停止并退出</string>
+    <string name="foreground_service_title">前台服务保活（常驻通知）</string>
+    <string name="foreground_service_desc">开启后以高优先级前台服务运行并显示常驻通知，可防系统杀后台；关闭则完全无通知。</string>
 
     <string name="status_paused_power_save">省电暂停中</string>
     <string name="power_save_active_chip">省电模式已开启</string>
@@ -99,6 +96,12 @@
     <string name="power_save_interval_title">省电采样间隔</string>
     <string name="power_save_interval_desc">系统开启省电模式时自动放慢传感器读取频率以省电。</string>
 
-    <string name="notif_silent_tip">Android 13+ 默认不申请通知权限，通知栏完全无感运行；Android 12 及以下若看到极简静默通知，可在「通知设置」中关闭，不影响后台运行。</string>
-    <string name="btn_notification_settings">通知设置</string>
+    <string name="input_range_hint">允许范围：%1$d – %2$d</string>
+
+    <string name="action_language">语言</string>
+    <string name="dialog_language_title">应用语言</string>
+    <string name="language_system">跟随系统</string>
+    <string name="language_zh_cn">简体中文</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
 </resources>

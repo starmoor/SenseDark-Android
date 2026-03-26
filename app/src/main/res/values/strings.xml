@@ -51,12 +51,6 @@
     <string name="test_switch_dark">Test Dark</string>
     <string name="recent_logs_empty">No recent events yet.</string>
 
-    <string name="notif_channel_name">SenseDark Background Service</string>
-    <string name="notif_running_light">Running · Light</string>
-    <string name="notif_running_dark">Running · Dark</string>
-    <string name="notif_paused_manual">Paused (manual switch), resumes on unlock</string>
-    <string name="notif_yielded_schedule">Yielded to system dark schedule</string>
-
     <string name="tile_off">Off</string>
     <string name="tile_yielded">Yielded</string>
     <string name="tile_paused">Paused</string>
@@ -69,10 +63,13 @@
     <string name="about_package_label">Package</string>
     <string name="about_github_label">GitHub Repository</string>
     <string name="exit_card_title">Background &amp; Exit</string>
-    <string name="exit_card_hint">• Close UI only: Go Home or swipe away from Recents — auto switching stays active.\n• Stop completely: Tap \"Stop Service &amp; Exit\" below to stop monitoring and free all memory.</string>
+    <string name="exit_card_hint">This app has two parts: the Settings UI and a background auto-switching service.\n• Close UI only: Go Home or swipe away from Recents — the background service keeps running.\n• Stop completely: Tap \"Stop Service &amp; Exit\" below to stop the background service and free all memory.\n• Uninstall app: Uninstalling the app automatically stops and completely removes the background service and its local settings.</string>
     <string name="btn_stop_and_exit">Stop Service &amp; Exit</string>
-    <string name="notif_action_stop_exit">Stop &amp; Exit</string>
+    <string name="notif_channel_name">SenseDark Service</string>
     <string name="notif_silent_running">Background light monitoring active</string>
+    <string name="notif_action_stop_exit">Stop &amp; Exit</string>
+    <string name="foreground_service_title">Foreground Service (Notification)</string>
+    <string name="foreground_service_desc">Keep a silent persistent notification for higher process priority; turn off for zero notifications.</string>
 
     <string name="status_paused_power_save">Paused (Battery Saver)</string>
     <string name="power_save_active_chip">Battery Saver On</string>
@@ -99,6 +96,12 @@
     <string name="power_save_interval_title">Battery Saver Sampling</string>
     <string name="power_save_interval_desc">Sampling interval while system Battery Saver is active.</string>
 
-    <string name="notif_silent_tip">On Android 13+, notification permission is not requested by default so it runs invisibly. On Android 12 and below, you can hide the minimal notification in system settings without stopping the service.</string>
-    <string name="btn_notification_settings">Notification Settings</string>
+    <string name="input_range_hint">Allowed range: %1$d – %2$d</string>
+
+    <string name="action_language">Language</string>
+    <string name="dialog_language_title">App Language</string>
+    <string name="language_system">Follow System</string>
+    <string name="language_zh_cn">简体中文</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
 </resources>
