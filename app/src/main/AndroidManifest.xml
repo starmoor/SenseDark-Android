@@ -3,6 +3,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- 声明环境光传感器为非强制（允许无传感器模拟器安装，运行时提示不支持） -->
     <uses-feature android:name="android.hardware.sensor.light" android:required="false" />

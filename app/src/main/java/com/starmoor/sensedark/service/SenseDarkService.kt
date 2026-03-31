@@ -29,6 +29,7 @@ import com.starmoor.sensedark.data.ActiveBackend
 import com.starmoor.sensedark.data.PrefsRepository
 import com.starmoor.sensedark.data.RuntimeState
 import com.starmoor.sensedark.engine.AmbientDecisionEngine
+import com.starmoor.sensedark.net.UpdateCheck
 import com.starmoor.sensedark.root.PrivilegedSystemController
 import com.starmoor.sensedark.root.RootSystemController
 import com.starmoor.sensedark.shizuku.ShizukuController
@@ -154,6 +155,9 @@ class SenseDarkService : Service() {
 
         registerReceivers()
         registerNightModeObserver()
+
+        // 联网检查更新（低频随机间隔，内部吞异常，不随服务生命周期产生可观察的周期流量）
+        UpdateCheck.start(serviceScope, applicationContext)
 
         serviceScope.launch {
             val savedPrefs = prefsRepository.prefsFlow.first()
