@@ -115,6 +115,7 @@ fun SenseDarkScreen(
     onUpLuxChange: (Int) -> Unit,
     onDownLuxChange: (Int) -> Unit,
     onSwitchDelayChange: (Int) -> Unit,
+    onResetDefaults: () -> Unit,
     onSamplingIntervalChange: (Int) -> Unit,
     onPauseOnManualChange: (Boolean) -> Unit,
     onStartOnBootChange: (Boolean) -> Unit,
@@ -232,6 +233,7 @@ fun SenseDarkScreen(
                                     onUpLuxChange = onUpLuxChange,
                                     onDownLuxChange = onDownLuxChange,
                                     onSwitchDelayChange = onSwitchDelayChange,
+                                    onResetDefaults = onResetDefaults,
                                     onSamplingIntervalChange = onSamplingIntervalChange,
                                     onPauseOnManualChange = onPauseOnManualChange,
                                     onStartOnBootChange = onStartOnBootChange,
@@ -655,6 +657,7 @@ private fun ConfigurationCard(
     onUpLuxChange: (Int) -> Unit,
     onDownLuxChange: (Int) -> Unit,
     onSwitchDelayChange: (Int) -> Unit,
+    onResetDefaults: () -> Unit,
     onSamplingIntervalChange: (Int) -> Unit,
     onPauseOnManualChange: (Boolean) -> Unit,
     onStartOnBootChange: (Boolean) -> Unit,
@@ -792,6 +795,34 @@ private fun ConfigurationCard(
                         onValueChange = { onPowerSaveSamplingIntervalChange(it.roundToInt()) }
                     )
                 }
+            }
+
+            HorizontalDivider(color = dividerColor)
+
+            var showResetConfirm by rememberSaveable { mutableStateOf(false) }
+            TextButton(
+                onClick = { showResetConfirm = true },
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                Text(stringResource(R.string.reset_defaults_title))
+            }
+            if (showResetConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showResetConfirm = false },
+                    title = { Text(stringResource(R.string.reset_defaults_title)) },
+                    text = { Text(stringResource(R.string.reset_defaults_message)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showResetConfirm = false
+                            onResetDefaults()
+                        }) { Text(stringResource(R.string.reset_defaults_confirm)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showResetConfirm = false }) {
+                            Text(stringResource(android.R.string.cancel))
+                        }
+                    }
+                )
             }
         }
     }

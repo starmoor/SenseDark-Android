@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
                     onUpLuxChange = { viewModel.updateUpLux(it) },
                     onDownLuxChange = { viewModel.updateDownLux(it) },
                     onSwitchDelayChange = { viewModel.updateSwitchDelay(it) },
+                    onResetDefaults = { viewModel.resetToDefaults() },
                     onSamplingIntervalChange = { viewModel.updateSamplingInterval(it) },
                     onPauseOnManualChange = { viewModel.updatePauseOnManual(it) },
                     onStartOnBootChange = { viewModel.updateStartOnBoot(it) },

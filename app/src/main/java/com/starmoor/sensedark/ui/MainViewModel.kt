@@ -212,6 +212,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun resetToDefaults() {
+        viewModelScope.launch {
+            val d = SenseDarkPrefs()
+            prefsRepo.updatePrefs {
+                it.copy(
+                    upLux = d.upLux,
+                    downLux = d.downLux,
+                    switchDelaySec = d.switchDelaySec,
+                    samplingIntervalSec = d.samplingIntervalSec,
+                    pauseOnManual = d.pauseOnManual,
+                    powerSavePolicy = d.powerSavePolicy,
+                    powerSaveSamplingIntervalSec = d.powerSaveSamplingIntervalSec
+                )
+            }
+        }
+    }
+
     fun testSwitchDark(dark: Boolean) {
         viewModelScope.launch {
             SenseDarkService.notifyTestSelfSwitch(appContext, dark)
