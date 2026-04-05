@@ -1,33 +1,46 @@
-# SenseDark for Android (root)
+# SenseDark for Android
 
-Switches the system Light/Dark theme automatically based on the ambient light sensor. Requires root (Magisk / KernelSU / APatch).
+Automatically switches the Android Light/Dark theme based on the ambient light sensor. Works with **Shizuku** (no root) or **Root** (Magisk / KernelSU / APatch).
 
-The app samples the light sensor through `SensorManager`, applies hysteresis with two thresholds plus a hold time, and flips the theme via a root shell running `cmd uimode night yes|no`, falling back to `settings put secure ui_night_mode` where the command is missing. Screen-off pauses sampling, a manual theme change pauses automation until the next unlock, and a quick-settings tile toggles the whole thing.
+中文说明见[下方](#中文说明)。
 
-中文说明：**光感深色（Android Root 版）**，环境光自动切换系统深浅色。lux ≥ 浅色阈值切浅色，≤ 深色阈值切深色，两阈值间的滞回区防抖动；手动切换后暂停自动，下次解锁恢复；灭屏停采样。需要 Root 权限（Magisk / KernelSU / APatch 通用）。
+## How it works
 
-常驻内存实测（MI 6 / Android 9 / Magisk，`dumpsys meminfo`）：纯常驻态（开机自启或磁贴拉起服务、从未打开 UI）约 26–27MB PSS，其中私有脏页约 20MB；libsu 另有一个常驻 `su` 子进程约 1.7MB RSS。打开过一次 UI 后进程不会自动缩回去，Activity 已销毁时仍实测稳定在约 107MB PSS：其中约 27MB 是 APK 文件映射（clean，内存压力下系统直接回收），约 30MB 是 MIUI 挂在进程上的 EGL/GL 图形缓冲，其余是 Compose 堆；这些缓冲何时释放未深究。
+- Reads the light sensor via `SensorManager` and switches themes with `cmd uimode night yes|no`, falling back to `settings put secure ui_night_mode` where `cmd uimode` is missing.
+- Two thresholds (defaults: light ≥ 25 lux, dark ≤ 10 lux) and a hold delay (default: 2 s) avoid flicker near the boundary or from brief shadows.
+- Stops sampling when the screen is off and resumes on unlock; manual theme changes pause automation until the next unlock.
+- Takes over from the system dark mode schedule when enabled, and yields back if the system schedule is re-enabled.
+- Includes Battery Saver policies (keep normal, slow down sampling, or pause), a Quick Settings tile (tap to toggle, long-press for settings), start on boot, optional foreground-service keep-alive (off by default, no notification), and in-app language switching (Follow System / 简体中文 / English / Русский).
+
+## Compatibility
+
+Requires Android 9+ (`minSdk 28`) and either Shizuku or Root (Auto mode uses Shizuku when available, then Root). Tested on a Xiaomi MI 6 running Android 9 with Magisk, where `cmd uimode night` works natively.
 
 ## Build
 
+Requires JDK 17+ and Android SDK 36.
+
 ```bash
-./gradlew assembleRelease   # release APK 未配签名，需自行接 signingConfig；调试直接 assembleDebug
+./gradlew assembleDebug     # debug build
+./gradlew assembleRelease   # unsigned; configure signingConfig before distributing a release APK
 ```
 
-Requires JDK 17+. minSdk 28 — verified on a Xiaomi MI 6 running Android 9 with Magisk, where `cmd uimode night` works natively.
-
-## Memory footprint
-
-Measured on the MI 6 (Android 9, Magisk) with `dumpsys meminfo`:
-
-The resident state is one foreground-service process. Started from boot or the quick-settings tile with the UI never opened, it settles at 26–27 MB PSS, of which about 20 MB is private dirty (roughly 6 MB ART/Java heap, 2.3 MB native heap, 11.5 MB "unknown" and 5 MB apk/dex mappings make up the rest). libsu additionally keeps one warm `su` child process while the service runs, at 1.7 MB RSS.
-
-Once the UI has been opened the process does not shrink back on its own. With the activity already destroyed it still sat at a stable ~107 MB PSS on this device: about 27 MB is the APK file mapping (clean, the system drops it under memory pressure), about 30 MB is graphics buffers (EGL/GL mtrack) that MIUI keeps attached to the process, and the rest is the Compose heap. When exactly MIUI lets go of those buffers was not investigated.
-
-The full technical spec (architecture, API contracts, platform pitfalls, construction checklist) is in [ANDROID-DESIGN.md](ANDROID-DESIGN.md). The iOS jailbreak counterpart is a separate repo (`sensedark/ios`); the two share the product idea and default thresholds, nothing else.
+Design notes: [ANDROID-DESIGN.md](ANDROID-DESIGN.md). The iOS jailbreak counterpart is at [starmoor/SenseDark](https://github.com/starmoor/SenseDark); the two share only the product concept and default thresholds.
 
 ---
 
-## Screenshot / 示例截图
+## 中文说明
 
-<p><img src="docs/screenshot-1.jpg" width="300" alt="The SenseDark app: live lux readout, current-mode badge, threshold and delay sliders"> <img src="docs/screenshot-2.jpg" width="300" alt="Permission mode with root granted, background behaviour and the diagnostics section"></p>
+**光感深色（Android 版）**，根据环境光传感器（lux）自动切换系统浅色/深色主题。支持 **Shizuku（免 Root）** 或 **Root（Magisk / KernelSU / APatch）**。
+
+- 通过 `SensorManager` 读取光线传感器，使用 `cmd uimode night yes|no` 切换主题，不支持该命令的设备回退至 `settings put secure ui_night_mode`。
+- 双阈值滞回（默认浅色 ≥ 25 lux、深色 ≤ 10 lux）加切换延迟（默认 2 秒）防临界抖动或短暂遮挡误触。
+- 灭屏停采样，解锁恢复；手动切换主题后暂停自动，下次解锁恢复；开启时接管系统定时深色，若运行中检测到系统定时被重新开启则自动让位并停止传感器。
+- 支持系统省电策略（保持不变 / 降频采样 / 暂停切换）、下拉快捷磁贴（短按启停、长按进设置）、开机自启、可选前台服务保活（默认关闭无常驻通知，开启后发静默通知提高进程优先级），以及应用内语言切换（跟随系统 / 简体中文 / English / Русский）。
+- 要求 Android 9+（`minSdk 28`），已在小米 6（Android 9 / Magisk）实测；构建需 JDK 17+ 与 Android SDK 36，执行 `./gradlew assembleDebug` 或 `./gradlew assembleRelease`（Release 未配置签名，需自行补充 `signingConfig`）。
+
+---
+
+## Screenshots / 示例截图
+
+<p><img src="docs/screenshot-1.jpg" width="300" alt="SenseDark main controls: live lux readout, current mode badge, thresholds, delay, and sampling interval"> <img src="docs/screenshot-2.jpg" width="300" alt="Start on boot, battery saver policy, Shizuku/Root permission mode, foreground keep-alive, and diagnostics"></p>
