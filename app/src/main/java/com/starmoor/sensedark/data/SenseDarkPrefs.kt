@@ -14,8 +14,8 @@ enum class PowerSavePolicy {
 
 data class SenseDarkPrefs(
     val enabled: Boolean = false,
-    val upLux: Int = 25,
-    val downLux: Int = 10,
+    val upLux: Int = 130,
+    val downLux: Int = 20,
     val switchDelaySec: Int = 2,
     val samplingIntervalSec: Int = 3,
     val pauseOnManual: Boolean = true,

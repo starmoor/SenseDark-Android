@@ -281,8 +281,8 @@ flowchart TD
 // data/SenseDarkPrefs.kt
 data class SenseDarkPrefs(
     val enabled: Boolean = false,           // 首次安装默认关，授权 Root 后用户手动开启
-    val upLux: Int = 25,                    // >= upLux 切浅色，范围 1..100
-    val downLux: Int = 10,                  // <= downLux 切深色，范围 0..100
+    val upLux: Int = 130,                   // >= upLux 切浅色，范围 1..300
+    val downLux: Int = 20,                   // <= downLux 切深色，范围 0..50
     val switchDelaySec: Int = 2,            // 越限防抖秒数，范围 0..15（0=立即）
     val samplingIntervalSec: Int = 3,       // 采样/评估间隔秒数，范围 1..15
     val pauseOnManual: Boolean = true,      // 手动切换深浅色后暂停自动，解锁恢复

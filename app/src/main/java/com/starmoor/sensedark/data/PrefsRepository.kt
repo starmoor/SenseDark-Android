@@ -74,8 +74,8 @@ class PrefsRepository(private val context: Context) {
 
         return SenseDarkPrefs(
             enabled = prefs[Keys.ENABLED] ?: false,
-            upLux = prefs[Keys.UP_LUX] ?: 25,
-            downLux = prefs[Keys.DOWN_LUX] ?: 10,
+            upLux = prefs[Keys.UP_LUX] ?: SenseDarkPrefs().upLux,
+            downLux = prefs[Keys.DOWN_LUX] ?: SenseDarkPrefs().downLux,
             switchDelaySec = prefs[Keys.SWITCH_DELAY_SEC] ?: 2,
             samplingIntervalSec = prefs[Keys.SAMPLING_INTERVAL_SEC] ?: 3,
             pauseOnManual = prefs[Keys.PAUSE_ON_MANUAL] ?: true,
