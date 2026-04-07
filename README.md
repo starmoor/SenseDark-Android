@@ -44,3 +44,11 @@ Design notes: [ANDROID-DESIGN.md](ANDROID-DESIGN.md). The iOS jailbreak counterp
 ## Screenshots / 示例截图
 
 <p><img src="docs/screenshot-1.jpg" width="300" alt="SenseDark main controls: live lux readout, current mode badge, thresholds, delay, and sampling interval"> <img src="docs/screenshot-2.jpg" width="300" alt="Start on boot, battery saver policy, Shizuku/Root permission mode, foreground keep-alive, and diagnostics"></p>
+
+## Support
+
+Questions, bug reports and feature requests: [starmoordev@gmail.com](mailto:starmoordev@gmail.com)
+
+## 支持
+
+问题反馈、Bug 报告与功能建议：[starmoordev@gmail.com](mailto:starmoordev@gmail.com)
