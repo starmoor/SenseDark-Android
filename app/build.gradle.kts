@@ -20,6 +20,18 @@ android {
         }
     }
 
+    // Signing comes from gradle.properties / environment so the keystore never enters the repo.
+    // With the keys present the release build is signed; otherwise it stays unsigned.
+    val keystorePath = providers.gradleProperty("SENSEDARK_KEYSTORE_PATH").orNull
+    val signing = keystorePath?.let {
+        signingConfigs.create("release") {
+            storeFile = file(it)
+            storePassword = providers.gradleProperty("SENSEDARK_KEYSTORE_PASSWORD").get()
+            keyAlias = providers.gradleProperty("SENSEDARK_KEY_ALIAS").get()
+            keyPassword = providers.gradleProperty("SENSEDARK_KEY_PASSWORD").get()
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -28,6 +40,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (signing != null) signingConfig = signing
         }
     }
 

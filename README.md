@@ -10,6 +10,8 @@
 
 **SenseDark for Android（光感深色 Android 版）** 是一款根据环境光传感器（lux）自动切换系统浅色/深色主题的 Android 工具应用，支持 **Shizuku（免 Root）** 或 **Root（Magisk / KernelSU / APatch）**。
 
+下载 APK 请前往 [Releases](https://github.com/starmoor/SenseDark-Android/releases/latest)，直接安装即可。
+
 ### 特性
 
 - **双阈值滞回与防抖**：默认浅色阈值 ≥ `130 lux`、深色阈值 ≤ `20 lux`，配合切换延迟（默认 `2 s`），防止临界亮度抖动或短暂遮挡误触发。
@@ -38,6 +40,8 @@
 ## English
 
 **SenseDark for Android** automatically switches the Android Light/Dark theme based on the ambient light sensor (lux). It works with either **Shizuku** (no root) or **Root** (Magisk / KernelSU / APatch).
+
+Download the APK from [Releases](https://github.com/starmoor/SenseDark-Android/releases/latest) and install it directly.
 
 ### Features
 
@@ -68,8 +72,10 @@ Requires **JDK 17+** & **Android SDK 36**:
 
 ```bash
 ./gradlew assembleDebug     # debug build
-./gradlew assembleRelease   # unsigned; configure signingConfig before release
+./gradlew assembleRelease   # signed when SENSEDARK_KEYSTORE_* properties are set, otherwise unsigned
 ```
+
+Release signing reads `SENSEDARK_KEYSTORE_PATH` / `SENSEDARK_KEYSTORE_PASSWORD` / `SENSEDARK_KEY_ALIAS` / `SENSEDARK_KEY_PASSWORD` from `~/.gradle/gradle.properties` or the environment. The keystore itself is never part of the repo.
 
 ## 示例截图 / Screenshots
 
