@@ -32,6 +32,17 @@ class AmbientDecisionEngine(
         val pendingTargetDark: Boolean? = null
     )
 
+    data class EngineMetrics(
+        val alsCallbacks: Long = 0L,
+        val alsThrottled: Long = 0L,
+        val alsWhileScreenOff: Long = 0L,
+        val switchToDark: Long = 0L,
+        val switchToLight: Long = 0L,
+        val sensorStarts: Long = 0L,
+        val sensorStops: Long = 0L,
+        val uptimeMs: Long = 0L
+    )
+
     private data class SelfSwitchWindow(
         val targetDark: Boolean,
         val expiresAtMs: Long
@@ -39,6 +50,26 @@ class AmbientDecisionEngine(
 
     var state: EngineState = EngineState()
         private set
+
+    private val createdAtMs: Long = clockMs()
+    private var metricAlsCallbacks: Long = 0L
+    private var metricAlsThrottled: Long = 0L
+    private var metricAlsWhileScreenOff: Long = 0L
+    private var metricSwitchToDark: Long = 0L
+    private var metricSwitchToLight: Long = 0L
+    private var metricSensorStarts: Long = 0L
+    private var metricSensorStops: Long = 0L
+
+    fun metricsSnapshot(): EngineMetrics = EngineMetrics(
+        alsCallbacks = metricAlsCallbacks,
+        alsThrottled = metricAlsThrottled,
+        alsWhileScreenOff = metricAlsWhileScreenOff,
+        switchToDark = metricSwitchToDark,
+        switchToLight = metricSwitchToLight,
+        sensorStarts = metricSensorStarts,
+        sensorStops = metricSensorStops,
+        uptimeMs = (clockMs() - createdAtMs).coerceAtLeast(0L)
+    )
 
     private var activeSensorIntervalSec: Int = -1
     private var lastEvaluateAtMs: Long? = null
@@ -66,6 +97,7 @@ class AmbientDecisionEngine(
     fun onPrefsUpdated(newPrefs: SenseDarkPrefs) {
         val clean = newPrefs.sanitized()
         val wasEnabled = state.prefs.enabled
+        val thresholdsChanged = state.prefs.upLux != clean.upLux || state.prefs.downLux != clean.downLux
         val oldEffectiveInterval = effectiveSamplingIntervalSec(state.prefs, state.powerSaveActive)
         val newEffectiveInterval = effectiveSamplingIntervalSec(clean, state.powerSaveActive)
         val intervalChanged = oldEffectiveInterval != newEffectiveInterval
@@ -111,10 +143,23 @@ class AmbientDecisionEngine(
 
         reconcileSensor(forceRestart = intervalChanged)
         publishState()
+
+        if (thresholdsChanged && canAutoSwitch()) {
+            val latest = state.liveLux
+            if (latest != null) {
+                lastEvaluateAtMs = null
+                evaluate(latest)
+            }
+        }
     }
 
     fun onRawLux(lux: Float) {
-        if (!state.prefs.enabled || state.screenOff || state.yieldedToSystemSchedule || state.pausedByPowerSave) {
+        metricAlsCallbacks++
+        if (state.screenOff) {
+            metricAlsWhileScreenOff++
+            return
+        }
+        if (!state.prefs.enabled || state.yieldedToSystemSchedule || state.pausedByPowerSave) {
             return
         }
 
@@ -125,6 +170,15 @@ class AmbientDecisionEngine(
             return
         }
 
+        // 防抖期间若光线回落至阈值内侧（如短暂遮挡恢复），立即取消防抖，
+        // 避免 switchDelaySec < samplingIntervalSec 时因节流未重评估而误切。
+        val pendingDark = state.pendingTargetDark
+        if (pendingDark != null && !matchesThreshold(lux, pendingDark, state.prefs)) {
+            cancelDebounce()
+            state = state.copy(pendingTargetDark = null)
+            publishState()
+        }
+
         val now = clockMs()
         val intervalMs = effectiveSamplingIntervalSec(state.prefs, state.powerSaveActive) * 1000L
         val elapsed = lastEvaluateAtMs?.let { now - it } ?: intervalMs
@@ -133,14 +187,17 @@ class AmbientDecisionEngine(
             cancelThrottle()
             lastEvaluateAtMs = now
             evaluate(lux)
-        } else if (throttleJob?.isActive != true) {
-            val remainingMs = (intervalMs - elapsed).coerceAtLeast(0L)
-            throttleJob = scope.launch {
-                delay(remainingMs)
-                lastEvaluateAtMs = clockMs()
-                val latest = state.liveLux
-                if (latest != null && canAutoSwitch()) {
-                    evaluate(latest)
+        } else {
+            metricAlsThrottled++
+            if (throttleJob?.isActive != true) {
+                val remainingMs = (intervalMs - elapsed).coerceAtLeast(0L)
+                throttleJob = scope.launch {
+                    delay(remainingMs)
+                    lastEvaluateAtMs = clockMs()
+                    val latest = state.liveLux
+                    if (latest != null && canAutoSwitch()) {
+                        evaluate(latest)
+                    }
                 }
             }
         }
@@ -321,6 +378,7 @@ class AmbientDecisionEngine(
         if (state.sensorActive) {
             state = state.copy(sensorActive = false, pendingTargetDark = null)
             activeSensorIntervalSec = -1
+            metricSensorStops++
             onSensorControl(false, state.prefs.samplingIntervalSec)
             publishState()
         }
@@ -367,8 +425,8 @@ class AmbientDecisionEngine(
                 delay(delayMs)
                 state = state.copy(pendingTargetDark = null)
                 publishState()
-                if (canAutoSwitch() && state.isDarkNow != wantDark) {
-                    val latest = state.liveLux ?: lux
+                val latest = state.liveLux ?: lux
+                if (canAutoSwitch() && state.isDarkNow != wantDark && matchesThreshold(latest, wantDark, state.prefs)) {
                     triggerSwitch(wantDark, "lux=${latest.toInt()}")
                 }
             }
@@ -387,6 +445,10 @@ class AmbientDecisionEngine(
                 val err = result.exceptionOrNull()?.message ?: "unknown error"
                 log("Switch to $modeLabel failed ($reason): $err")
             } else {
+                if (selfSwitchWindow?.targetDark == targetDark) {
+                    selfSwitchWindow = SelfSwitchWindow(targetDark, clockMs() + SELF_SWITCH_WINDOW_MS)
+                }
+                if (targetDark) metricSwitchToDark++ else metricSwitchToLight++
                 log("$reason -> $modeLabel")
             }
         }
@@ -403,14 +465,19 @@ class AmbientDecisionEngine(
             if (!state.sensorActive || forceRestart || activeSensorIntervalSec != interval) {
                 state = state.copy(sensorActive = true)
                 activeSensorIntervalSec = interval
+                metricSensorStarts++
                 onSensorControl(true, interval)
             }
         } else if (state.sensorActive) {
             state = state.copy(sensorActive = false)
             activeSensorIntervalSec = -1
+            metricSensorStops++
             onSensorControl(false, interval)
         }
     }
+
+    private fun matchesThreshold(lux: Float, wantDark: Boolean, prefs: SenseDarkPrefs): Boolean =
+        if (wantDark) lux <= prefs.downLux else lux >= prefs.upLux
 
     private fun canAutoSwitch(): Boolean =
         state.prefs.enabled &&

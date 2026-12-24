@@ -66,6 +66,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 backgroundOptimized = bgOpt
             )
         }
+        viewModelScope.launch {
+            PrivilegedSystemController.refreshAndResolveBackend(prefs.value.privilegeBackend)
+        }
     }
 
     fun onMasterToggleRequested(enable: Boolean) {
@@ -155,7 +158,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             prefsRepo.updatePrefs { current ->
                 val clampedUp = value.coerceIn(SenseDarkPrefs.MIN_UP_LUX, SenseDarkPrefs.MAX_UP_LUX)
                 val adjustedDown = if (current.downLux >= clampedUp) {
-                    (clampedUp - 1).coerceAtLeast(SenseDarkPrefs.MIN_DOWN_LUX)
+                    (clampedUp - SenseDarkPrefs.MIN_LUX_GAP).coerceAtLeast(SenseDarkPrefs.MIN_DOWN_LUX)
                 } else {
                     current.downLux
                 }
@@ -169,7 +172,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             prefsRepo.updatePrefs { current ->
                 val maxDown = minOf(
                     SenseDarkPrefs.MAX_DOWN_LUX,
-                    (current.upLux - 1).coerceAtLeast(SenseDarkPrefs.MIN_DOWN_LUX)
+                    (current.upLux - SenseDarkPrefs.MIN_LUX_GAP).coerceAtLeast(SenseDarkPrefs.MIN_DOWN_LUX)
                 )
                 current.copy(downLux = value.coerceIn(SenseDarkPrefs.MIN_DOWN_LUX, maxDown))
             }

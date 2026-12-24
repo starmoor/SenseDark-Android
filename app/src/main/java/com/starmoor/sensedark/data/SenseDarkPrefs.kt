@@ -29,7 +29,11 @@ data class SenseDarkPrefs(
     fun sanitized(): SenseDarkPrefs {
         val safeUp = upLux.coerceIn(MIN_UP_LUX, MAX_UP_LUX)
         val rawDown = downLux.coerceIn(MIN_DOWN_LUX, MAX_DOWN_LUX)
-        val safeDown = if (rawDown >= safeUp) (safeUp - 2).coerceAtLeast(MIN_DOWN_LUX) else rawDown
+        val safeDown = if (rawDown >= safeUp) {
+            (safeUp - MIN_LUX_GAP).coerceAtLeast(MIN_DOWN_LUX)
+        } else {
+            rawDown
+        }
         return copy(
             upLux = safeUp,
             downLux = safeDown,
@@ -44,5 +48,6 @@ data class SenseDarkPrefs(
         const val MAX_UP_LUX = 300
         const val MIN_DOWN_LUX = 0
         const val MAX_DOWN_LUX = 50
+        const val MIN_LUX_GAP = 1
     }
 }

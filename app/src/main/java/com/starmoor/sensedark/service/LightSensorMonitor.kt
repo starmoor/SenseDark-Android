@@ -63,7 +63,7 @@ class LightSensorMonitor(context: Context) {
 
         currentCallback = onLux
         currentIntervalSec = intervalSec
-        val periodUs = intervalSec.coerceIn(1, 15) * 1_000_000
+        val periodUs = intervalSec.coerceIn(1, 60) * 1_000_000
         val registered = manager.registerListener(listener, sensor, periodUs, 0, sensorHandler)
         running = registered
         RuntimeState.update {

@@ -115,6 +115,30 @@ class AmbientDecisionEngineTest {
     }
 
     @Test
+    fun briefShadowCancelsDebounceUnderDefaultInterval() = runTest {
+        val h = Harness(this, initialDark = false)
+        h.engine.onPrefsUpdated(
+            SenseDarkPrefs(enabled = true, upLux = 130, downLux = 20, switchDelaySec = 2, samplingIntervalSec = 3)
+        )
+        runCurrent()
+
+        // t=0: 短暂遮挡跌破深色阈值，进入 2s 防抖
+        h.engine.onRawLux(5f)
+        runCurrent()
+        assertEquals(true, h.engine.state.pendingTargetDark)
+
+        // t=0.5s: 遮挡移开回到滞回带（处于 3s 采样节流期内），应立即取消防抖且 2s 到点不误切
+        advanceTimeBy(500)
+        h.engine.onRawLux(80f)
+        runCurrent()
+        assertEquals(null, h.engine.state.pendingTargetDark)
+
+        advanceTimeBy(3000)
+        runCurrent()
+        assertTrue(h.switchCalls.isEmpty())
+    }
+
+    @Test
     fun instantSwitchWhenDelayZero() = runTest {
         val h = Harness(this, initialDark = false)
         h.engine.onPrefsUpdated(
@@ -222,8 +246,12 @@ class AmbientDecisionEngineTest {
     fun prefsSanitizationPreventsInvertedThresholds() {
         val dirty = SenseDarkPrefs(upLux = 10, downLux = 15).sanitized()
         assertEquals(10, dirty.upLux)
-        assertEquals(8, dirty.downLux)
+        assertEquals(9, dirty.downLux)
         assertTrue(dirty.downLux < dirty.upLux)
+
+        val minEdge = SenseDarkPrefs(upLux = 1, downLux = 1).sanitized()
+        assertEquals(1, minEdge.upLux)
+        assertEquals(0, minEdge.downLux)
     }
 
     @Test
@@ -351,5 +379,87 @@ class AmbientDecisionEngineTest {
         val validHigh = SenseDarkPrefs(upLux = 250, downLux = 50).sanitized()
         assertEquals(250, validHigh.upLux)
         assertEquals(50, validHigh.downLux)
+    }
+
+    @Test
+    fun `metrics track callbacks throttled screenOff switches and sensor lifecycle`() = runTest {
+        val h = Harness(this, initialDark = false)
+        h.engine.onPrefsUpdated(
+            SenseDarkPrefs(enabled = true, upLux = 130, downLux = 20, switchDelaySec = 0, samplingIntervalSec = 3)
+        )
+        runCurrent()
+
+        h.engine.onRawLux(50f)
+        advanceTimeBy(500)
+        h.engine.onRawLux(10f)
+        runCurrent()
+
+        advanceTimeBy(2500)
+        runCurrent()
+        assertEquals(listOf(true), h.switchCalls)
+
+        h.engine.onScreenOff()
+        h.engine.onRawLux(5f)
+        runCurrent()
+
+        val m = h.engine.metricsSnapshot()
+        assertEquals(3L, m.alsCallbacks)
+        assertEquals(1L, m.alsThrottled)
+        assertEquals(1L, m.alsWhileScreenOff)
+        assertEquals(1L, m.switchToDark)
+        assertEquals(0L, m.switchToLight)
+        assertEquals(1L, m.sensorStarts)
+        assertEquals(1L, m.sensorStops)
+    }
+
+    @Test
+    fun `threshold change re-evaluates stationary liveLux immediately`() = runTest {
+        val h = Harness(this, initialDark = true)
+        h.engine.onPrefsUpdated(
+            SenseDarkPrefs(enabled = true, upLux = 200, downLux = 20, switchDelaySec = 0, samplingIntervalSec = 3)
+        )
+        runCurrent()
+
+        h.engine.onRawLux(150f)
+        runCurrent()
+        assertTrue(h.switchCalls.isEmpty())
+
+        h.engine.onPrefsUpdated(
+            SenseDarkPrefs(enabled = true, upLux = 130, downLux = 20, switchDelaySec = 0, samplingIntervalSec = 3)
+        )
+        runCurrent()
+        assertEquals(listOf(false), h.switchCalls)
+    }
+
+    @Test
+    fun `slow privileged switch refreshes selfSwitchWindow to avoid false manual pause`() = runTest {
+        val switchCalls = mutableListOf<Boolean>()
+        val engine = AmbientDecisionEngine(
+            scope = backgroundScope,
+            clockMs = { testScheduler.currentTime },
+            onSensorControl = { _, _ -> },
+            onSwitchDarkMode = { targetDark ->
+                kotlinx.coroutines.delay(1800)
+                switchCalls.add(targetDark)
+                Result.success(Unit)
+            }
+        )
+        engine.syncInitialSystemState(isDarkNow = false, screenOff = false, systemScheduleActive = false)
+        engine.onPrefsUpdated(
+            SenseDarkPrefs(enabled = true, upLux = 130, downLux = 20, switchDelaySec = 0, pauseOnManual = true)
+        )
+        runCurrent()
+
+        engine.onRawLux(5f)
+        advanceTimeBy(1800)
+        runCurrent()
+        assertEquals(listOf(true), switchCalls)
+
+        // 500ms after the slow switch finishes (2300ms total > 2000ms original window)
+        advanceTimeBy(500)
+        engine.onSystemDarkChanged(true)
+        runCurrent()
+        assertFalse(engine.state.pausedByManual)
+        assertTrue(engine.state.isDarkNow)
     }
 }

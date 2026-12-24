@@ -24,8 +24,14 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.starmoor.sensedark.BuildConfig
 import com.starmoor.sensedark.R
 import com.starmoor.sensedark.data.ActiveBackend
+import java.io.FileDescriptor
+import java.io.PrintWriter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.starmoor.sensedark.data.PrefsRepository
 import com.starmoor.sensedark.data.RuntimeState
 import com.starmoor.sensedark.engine.AmbientDecisionEngine
@@ -51,6 +57,7 @@ class SenseDarkService : Service() {
     private var receiverRegistered = false
     private var observerRegistered = false
     private var isForegroundActive = false
+    private var lastTileKey: Triple<Boolean, Boolean, Boolean>? = null
 
     private val systemReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -132,7 +139,15 @@ class SenseDarkService : Service() {
                         pendingTargetDark = state.pendingTargetDark
                     )
                 }
-                SenseDarkTileService.requestRefresh(applicationContext)
+                val tileKey = Triple(
+                    state.prefs.enabled,
+                    state.yieldedToSystemSchedule,
+                    state.pausedByManual
+                )
+                if (tileKey != lastTileKey) {
+                    lastTileKey = tileKey
+                    SenseDarkTileService.requestRefresh(applicationContext)
+                }
             },
             onLog = { _, message ->
                 RuntimeState.appendLog(System.currentTimeMillis(), message)
@@ -146,6 +161,7 @@ class SenseDarkService : Service() {
         val initialDark = isSystemDark(applicationContext)
         val initialSchedule = isSystemScheduleActive(uiModeManager)
 
+        activeEngine = engine
         engine.syncInitialSystemState(
             isDarkNow = initialDark,
             screenOff = initialScreenOff,
@@ -203,6 +219,11 @@ class SenseDarkService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.getBooleanExtra(EXTRA_STARTED_AS_FOREGROUND, false) == true && !isForegroundActive) {
+            ensureNotificationChannel()
+            startForegroundCompat(buildNotification(getString(R.string.notif_silent_running)))
+            isForegroundActive = true
+        }
         when (intent?.action) {
             ACTION_RETAKE_CONTROL -> engine.onRetakeFromSystemSchedule()
             ACTION_RESUME_MANUAL -> engine.onManualResume()
@@ -229,6 +250,9 @@ class SenseDarkService : Service() {
     }
 
     override fun onDestroy() {
+        if (activeEngine === engine) {
+            activeEngine = null
+        }
         unregisterReceivers()
         unregisterNightModeObserver()
         engine.stop()
@@ -251,6 +275,34 @@ class SenseDarkService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun dump(fd: FileDescriptor?, writer: PrintWriter?, args: Array<out String>?) {
+        val pw = writer ?: return
+        val snap = RuntimeState.snapshot.value
+        val prefs = if (::engine.isInitialized) engine.state.prefs else null
+        pw.println("=== SenseDark Android Service Dump ===")
+        pw.println("version=${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) fg=$isForegroundActive")
+        if (prefs != null) {
+            pw.println("prefs: enabled=${prefs.enabled} upLux=${prefs.upLux} downLux=${prefs.downLux} delay=${prefs.switchDelaySec}s interval=${prefs.samplingIntervalSec}s pauseManual=${prefs.pauseOnManual} boot=${prefs.startOnBoot} lp=${prefs.powerSavePolicy}(${prefs.powerSaveSamplingIntervalSec}s) backend=${prefs.privilegeBackend} fgPref=${prefs.foregroundService}")
+        }
+        pw.println("state: serviceRunning=${snap.serviceRunning} sensorActive=${snap.sensorActive} sensorAvailable=${snap.sensorAvailable} liveLux=${snap.liveLux} isDarkNow=${snap.isDarkNow} pendingTargetDark=${snap.pendingTargetDark}")
+        pw.println("flags: pausedByManual=${snap.pausedByManual} pausedByPowerSave=${snap.pausedByPowerSave} powerSaveActive=${snap.powerSaveActive} yielded=${snap.yieldedToSystemSchedule} sysSchedule=${snap.systemScheduleActive} screenOff=${snap.screenOff}")
+        pw.println("priv: activeBackend=${snap.activeBackend} shizuku=${snap.shizukuStatus} root=${snap.rootStatus} bgOptimized=${snap.backgroundOptimized}")
+        if (::engine.isInitialized) {
+            val m = engine.metricsSnapshot()
+            val uptimeMin = m.uptimeMs / 60_000.0
+            val avgPerMin = if (uptimeMin > 0.0) String.format(Locale.US, "%.2f", m.alsCallbacks / uptimeMin) else "0.00"
+            pw.println("metrics: callbacks=${m.alsCallbacks} throttled=${m.alsThrottled} screenOff=${m.alsWhileScreenOff} toDark=${m.switchToDark} toLight=${m.switchToLight} starts=${m.sensorStarts} stops=${m.sensorStops} avgPerMin=$avgPerMin")
+        }
+        if (!snap.lastError.isNullOrBlank()) {
+            pw.println("lastError=${snap.lastError}")
+        }
+        pw.println("recentLogs (${snap.recentLogs.size}):")
+        val fmt = SimpleDateFormat("HH:mm:ss", Locale.US)
+        snap.recentLogs.take(15).forEach { ev ->
+            pw.println("  ${fmt.format(Date(ev.timestampMs))}  ${ev.message}")
+        }
+    }
 
     private fun registerReceivers() {
         if (receiverRegistered) return
@@ -359,13 +411,39 @@ class SenseDarkService : Service() {
         private const val ACTION_REGISTER_SELF_SWITCH = "com.starmoor.sensedark.action.REGISTER_SELF_SWITCH"
         private const val ACTION_STOP_AND_EXIT = "com.starmoor.sensedark.action.STOP_AND_EXIT"
         private const val EXTRA_TARGET_DARK = "target_dark"
+        private const val EXTRA_STARTED_AS_FOREGROUND = "started_as_foreground"
 
-        fun start(context: Context, foreground: Boolean = false) {
-            val intent = Intent(context, SenseDarkService::class.java)
+        @Volatile
+        private var activeEngine: AmbientDecisionEngine? = null
+
+        private fun dispatchServiceIntent(context: Context, intent: Intent, foreground: Boolean) {
             if (foreground) {
+                intent.putExtra(EXTRA_STARTED_AS_FOREGROUND, true)
                 ContextCompat.startForegroundService(context, intent)
             } else {
                 runCatching { context.startService(intent) }
+            }
+        }
+
+        fun start(context: Context, foreground: Boolean = false) {
+            val intent = Intent(context, SenseDarkService::class.java)
+            dispatchServiceIntent(context, intent, foreground)
+        }
+
+        fun startFromBoot(context: Context, foreground: Boolean) {
+            if (foreground) {
+                start(context, foreground = true)
+                return
+            }
+            val bgResult = runCatching { context.startService(Intent(context, SenseDarkService::class.java)) }
+            if (bgResult.isFailure) {
+                // Android 8+/12+ 后台广播禁止直接 startService 时，回退为短暂前台拉起，
+                // 服务就绪后 prefsFlow 会按 foregroundService=false 自动撤回通知。
+                val fgResult = runCatching { start(context, foreground = true) }
+                if (fgResult.isFailure) {
+                    val err = fgResult.exceptionOrNull()?.message ?: bgResult.exceptionOrNull()?.message ?: "unknown"
+                    RuntimeState.appendLog(System.currentTimeMillis(), "Boot auto-start blocked: $err")
+                }
             }
         }
 
@@ -377,31 +455,28 @@ class SenseDarkService : Service() {
             val intent = Intent(context, SenseDarkService::class.java).apply {
                 action = ACTION_RETAKE_CONTROL
             }
-            if (foreground) {
-                ContextCompat.startForegroundService(context, intent)
-            } else {
-                runCatching { context.startService(intent) }
-            }
+            dispatchServiceIntent(context, intent, foreground)
         }
 
         fun resumeManual(context: Context, foreground: Boolean = false) {
             val intent = Intent(context, SenseDarkService::class.java).apply {
                 action = ACTION_RESUME_MANUAL
             }
-            if (foreground) {
-                ContextCompat.startForegroundService(context, intent)
-            } else {
-                runCatching { context.startService(intent) }
-            }
+            dispatchServiceIntent(context, intent, foreground)
         }
 
         fun notifyTestSelfSwitch(context: Context, targetDark: Boolean) {
+            val live = activeEngine
+            if (live != null) {
+                live.registerExternalSelfSwitch(targetDark)
+                return
+            }
             if (!RuntimeState.snapshot.value.serviceRunning) return
             val intent = Intent(context, SenseDarkService::class.java).apply {
                 action = ACTION_REGISTER_SELF_SWITCH
                 putExtra(EXTRA_TARGET_DARK, targetDark)
             }
-            context.startService(intent)
+            runCatching { context.startService(intent) }
         }
 
         fun isSystemDark(context: Context): Boolean {

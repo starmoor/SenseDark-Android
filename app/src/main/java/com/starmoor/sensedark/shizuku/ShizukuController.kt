@@ -67,6 +67,7 @@ object ShizukuController {
         }
     }
 
+    @Synchronized
     fun init() {
         if (initialized) return
         initialized = true
@@ -102,18 +103,25 @@ object ShizukuController {
             return@withContext Result.failure(IllegalStateException("Shizuku unavailable ($status)"))
         }
 
-        val service = getOrBindService(context)
-            ?: return@withContext Result.failure(IllegalStateException("Failed to bind Shizuku UserService"))
-
-        val code = runCatching { service.execCommand(command) }.getOrElse {
-            shellService = null
-            -1
-        }
+        val code = execWithRetry(context, command)
         if (code == 0) {
             Result.success(Unit)
         } else {
             Result.failure(IllegalStateException("Shizuku command exited with $code"))
         }
+    }
+
+    private suspend fun execWithRetry(context: Context, command: Array<String>): Int {
+        repeat(2) { attempt ->
+            val service = getOrBindService(context) ?: return -1
+            try {
+                return service.execCommand(command)
+            } catch (_: Throwable) {
+                shellService = null
+                if (attempt == 1) return -1
+            }
+        }
+        return -1
     }
 
     fun unbind() {
@@ -151,8 +159,14 @@ object ShizukuController {
         }
         if (!bindRequested) return null
 
-        return withTimeoutOrNull(BIND_TIMEOUT_MS) {
-            deferred.await()
+        return try {
+            withTimeoutOrNull(BIND_TIMEOUT_MS) {
+                deferred.await()
+            }
+        } finally {
+            if (pendingConnect === deferred) {
+                pendingConnect = null
+            }
         }
     }
 }

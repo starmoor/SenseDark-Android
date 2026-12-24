@@ -1,6 +1,8 @@
 package com.starmoor.sensedark.shizuku
 
 import com.starmoor.sensedark.ISenseDarkShellService
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 class ShizukuShellService : ISenseDarkShellService.Stub() {
@@ -15,10 +17,25 @@ class ShizukuShellService : ISenseDarkShellService.Stub() {
             val process = ProcessBuilder(*command)
                 .redirectErrorStream(true)
                 .start()
-            process.inputStream.bufferedReader().use { it.readText() }
-            process.waitFor()
+            val drainer = thread(isDaemon = true, name = "sd-shizuku-drain") {
+                runCatching {
+                    process.inputStream.bufferedReader().use { it.readText() }
+                }
+            }
+            val finished = process.waitFor(COMMAND_TIMEOUT_SEC, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                drainer.join(200)
+                return -2
+            }
+            drainer.join(500)
+            process.exitValue()
         } catch (_: Throwable) {
             -1
         }
+    }
+
+    companion object {
+        private const val COMMAND_TIMEOUT_SEC = 10L
     }
 }
